@@ -1,0 +1,211 @@
+#ifndef SHARE_ITEMLENGTH_HPP
+#define SHARE_ITEMLENGTH_HPP
+
+#if VSTD_HAS_PRAGMA_ONCE
+#pragma once
+#endif
+
+#ifdef USE_DROP_AFFECT_BONUSES
+enum EM2DoubleDropBonuses : uint8_t
+{
+	DOUBLE_DROP_BONUSES_AFFECT_VALUE_SLOT		= 0,
+	DOUBLE_DROP_BONUSES_TIME_VALUE_SLOT			= 1,
+};
+#endif
+
+#ifdef USE_PREMIUM_AFFECT
+enum EM2PremiumUserInfo : uint8_t
+{
+	PREMIUM_USER_AFFECT_VALUE_SLOT				= 0,
+	PREMIUM_USER_TIME_VALUE_SLOT				= 1,
+};
+#endif
+
+#ifdef USE_CRYSTAL_SYSTEM
+enum eM2CrystalBnsTypes
+{
+	CRYSTAL_BONUS_TYPE_NONE,
+	CRYSTAL_BONUS_TYPE_PVM,
+	CRYSTAL_BONUS_TYPE_PVP,
+	CRYSTAL_BONUS_TYPE_MAX,
+};
+
+enum eM2CrystalInfo
+{
+	CRYSTAL_BONUS_TYPE_VALUE_SLOT				= 1,
+
+	CRYSTAL_STATUS_SOCKET_SLOT					= 1,
+	CRYSTAL_BONUS_TYPE_SOCKET_SLOT				= 2,
+
+	CRYSTAL_ADD_BONUS_SLOT_VALUE_SLOT			= 0,
+	CRYSTAL_ADD_BONUS_TYPE_VALUE_SLOT			= 1,
+	CRYSTAL_ADD_BONUS_UPGRADE_PRICE				= 2,
+	CRYSTAL_ADD_BONUS_UPGRADE_CHANCE			= 3,
+	CRYSTAL_ADD_BONUS_UPGRADE_RESULT_VNUM		= 4,
+
+	CRYSTAL_ADD_TIME_SLOT_VALUE_SLOT			= 0,
+	CRYSTAL_LEFT_TIME_SOCKET_SLOT				= 0,
+};
+#endif
+
+enum eM2RefineScrolls
+{
+	CHUKBOK_SCROLL								= 0,
+	HYUNIRON_CHN								= 1,
+	YONGSIN_SCROLL								= 2,
+	MUSIN_SCROLL								= 3,
+	YAGONG_SCROLL								= 4,
+	MEMO_SCROLL									= 5,
+	BDRAGON_SCROLL								= 6,
+	STONE_OF_BLESS								= 12,
+//#ifdef USE_CRYSTAL_SYSTEM
+	SPIRAL_SCROLL								= 13,
+//#endif
+};
+
+enum EM2ItemStuff
+{
+#ifdef USE_BOOST_POTIONS
+	ITEM_BOOST_POTION_AFFECT_VALUE				= 0,
+	ITEM_BOOST_POTION_STATUS					= 1,
+	ITEM_BOOST_POTION_MAX_STACK_TIME			= 60 * 60 * 24 * 30,
+#endif
+};
+
+enum EM2ItemFlag
+{
+	ITEM_FLAG_REFINEABLE					= (1 << 0),
+	ITEM_FLAG_SAVE							= (1 << 1),
+	ITEM_FLAG_STACKABLE						= (1 << 2),
+	ITEM_FLAG_COUNT_PER_1GOLD				= (1 << 3),
+	ITEM_FLAG_SLOW_QUERY					= (1 << 4),
+	ITEM_FLAG_UNUSED01						= (1 << 5),
+	ITEM_FLAG_UNIQUE						= (1 << 6),
+	ITEM_FLAG_MAKECOUNT						= (1 << 7),
+	ITEM_FLAG_IRREMOVABLE					= (1 << 8),
+	ITEM_FLAG_CONFIRM_WHEN_USE				= (1 << 9),
+	ITEM_FLAG_QUEST_USE						= (1 << 10),
+	ITEM_FLAG_QUEST_USE_MULTIPLE			= (1 << 11),
+	ITEM_FLAG_QUEST_GIVE					= (1 << 12),
+	ITEM_FLAG_LOG							= (1 << 13),
+	ITEM_FLAG_APPLICABLE					= (1 << 14),
+//#ifdef USE_ITEM_FLAG_TIME_STACKABLE
+	ITEM_FLAG_TIME_STACKABLE				= (1 << 15),
+//#endif
+	// Special inventory (Ameria): Origins-compatible CI_* names
+	ITEM_FLAG_CI_BOOK						= (1 << 16), // BOOK_INVENTORY
+	ITEM_FLAG_CI_UPGRADE					= (1 << 17), // UPGRADE_INVENTORY
+	ITEM_FLAG_CI_STONE						= (1 << 18), // STONE_INVENTORY
+	ITEM_FLAG_CI_USE						= (1 << 19), // CHANGE_INVENTORY
+	ITEM_FLAG_CI_COSTUME					= (1 << 20), // COSTUME_INVENTORY
+	ITEM_FLAG_CI_CHEST						= (1 << 21), // CHEST_INVENTORY
+};
+
+enum EM2ItemAntiFlag
+{
+	ITEM_ANTIFLAG_FEMALE					= (1 << 0),
+	ITEM_ANTIFLAG_MALE						= (1 << 1),
+	ITEM_ANTIFLAG_WARRIOR					= (1 << 2),
+	ITEM_ANTIFLAG_ASSASSIN					= (1 << 3),
+	ITEM_ANTIFLAG_SURA						= (1 << 4),
+	ITEM_ANTIFLAG_SHAMAN					= (1 << 5),
+	ITEM_ANTIFLAG_GET						= (1 << 6),
+	ITEM_ANTIFLAG_DROP						= (1 << 7),
+	ITEM_ANTIFLAG_SELL						= (1 << 8),
+	ITEM_ANTIFLAG_EMPIRE_A					= (1 << 9),
+	ITEM_ANTIFLAG_EMPIRE_B					= (1 << 10),
+	ITEM_ANTIFLAG_EMPIRE_C					= (1 << 11),
+	ITEM_ANTIFLAG_SAVE						= (1 << 12),
+	ITEM_ANTIFLAG_GIVE						= (1 << 13),
+	ITEM_ANTIFLAG_PKDROP					= (1 << 14),
+	ITEM_ANTIFLAG_STACK						= (1 << 15),
+	ITEM_ANTIFLAG_MYSHOP					= (1 << 16),
+	ITEM_ANTIFLAG_SAFEBOX					= (1 << 17),
+//#ifdef ENABLE_WOLFMAN_CHARACTER
+	ITEM_ANTIFLAG_WOLFMAN					= (1 << 18),
+//#endif
+//#ifdef __SOULBINDING_SYSTEM__
+	ITEM_ANTIFLAG_BIND						= (1 << 19),
+//#endif
+};
+
+enum EM2UseSubTypes : uint8_t
+{
+	USE_POTION									= 0
+	, USE_TALISMAN								= 1
+	, USE_TUNING								= 2
+	, USE_MOVE									= 3
+	, USE_TREASURE_BOX							= 4
+	, USE_MONEYBAG								= 5
+	, USE_BAIT									= 6
+	, USE_ABILITY_UP							= 7
+	, USE_AFFECT								= 8
+	, USE_CREATE_STONE							= 9
+	, USE_SPECIAL								= 10
+	, USE_POTION_NODELAY						= 11
+	, USE_CLEAR									= 12
+	, USE_INVISIBILITY							= 13
+	, USE_DETACHMENT							= 14
+	, USE_BUCKET								= 15
+	, USE_POTION_CONTINUE						= 16
+	, USE_CLEAN_SOCKET							= 17
+	, USE_CHANGE_ATTRIBUTE						= 18
+	, USE_ADD_ATTRIBUTE							= 19
+	, USE_ADD_ACCESSORY_SOCKET					= 20
+	, USE_PUT_INTO_ACCESSORY_SOCKET				= 21
+	, USE_ADD_ATTRIBUTE2						= 22
+	, USE_RECIPE								= 23
+	, USE_CHANGE_ATTRIBUTE2						= 24
+	, USE_BIND									= 25
+	, USE_UNBIND								= 26
+	, USE_TIME_CHARGE_PER						= 27
+	, USE_TIME_CHARGE_FIX						= 28
+	, USE_PUT_INTO_BELT_SOCKET					= 29
+	, USE_PUT_INTO_RING_SOCKET					= 30
+	, USE_CHANGE_COSTUME_ATTR					= 31
+	, USE_RESET_COSTUME_ATTR					= 32
+//#ifdef ELEMENT_SPELL_WORLDARD
+	, USE_ELEMENT_UPGRADE						= 33
+	, USE_ELEMENT_DOWNGRADE						= 34
+	, USE_ELEMENT_CHANGE						= 35
+//#endif
+//#ifdef __AURA_SYSTEM__
+	, USE_PUT_INTO_AURA_SOCKET					= 36
+//#endif
+//#ifdef USE_BOOST_POTIONS
+	, USE_SPECIAL_BOOST							= 37
+//#endif
+	, USE_ADD_BOOSTER_ATTR						= 38
+	, USE_CHANGE_BOOSTER_ATTR					= 39
+	, USE_ADD_BOOSTER_TIME						= 40
+//#ifdef USE_CRYSTAL_SYSTEM
+	, USE_ADD_ATTR_CRYSTAL						= 41
+	, USE_CHANGE_ATTR_CRYSTAL					= 42
+	, USE_RECHARGE_CRYSTAL						= 43
+//#endif
+//#ifdef ENABLE_LEGENDARY_METIN_STONE
+	, USE_LEGENDARY_STONE						= 44
+//#endif
+	// Always defined (shared enum is parsed before feature defines in some
+	// build configs). Functionality stays gated by ENABLE_COLOR_SLOT_ITEM.
+	, USE_BORDER_BRUSH							= 45
+	// Timed bonuses on ITEM_SHINING (Ameria adaptation of Origins REAL_TIME_ATTRIBUTE).
+	// Gated by ENABLE_REAL_TIME_ATTRIBUTE in CommonDefines / Locale_inc.
+	, USE_ADD_REAL_TIME_ATTRIBUTE				= 46
+	, USE_CHANGE_REAL_TIME_ATTRIBUTE			= 47
+	, USE_REMOVE_REAL_TIME_ATTRIBUTE			= 48
+//#ifdef ENABLE_ITEM_STICKER_SYSTEM
+	, USE_STICKER								= 49
+	, USE_STICKER_REMOVER						= 50
+//#endif
+	// Open shop remotely (client: /remote_npc value1 value0). Not Origins' enum 33.
+	, USE_REMOTE_NPC							= 51
+};
+
+enum eM2ItemMisc
+{
+	ITEM_ATTRIBUTE_NORM_NUM						= 5,
+	ITEM_ATTRIBUTE_RARE_NUM						= 2,
+};
+
+#endif // SHARE_ITEMLENGTH_HPP
