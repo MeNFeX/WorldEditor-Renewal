@@ -1,0 +1,24 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<!-- Generated using SpeedTree tools -->
+<Materials Count="4" Packer="_Standard">
+	<Material ID="5" Name="Bark_Base_Mat" TwoSided="0" UserData="" VertexOpacity="0" FlipNormalsOnBackside="0">
+		<Map Index="0" File="Bark_Base_Color.dds" />
+		<Map Index="1" File="Bark_Base_Normal.dds" />
+		<Map Index="2" File="Bark_Base_SS.dds" />
+	</Material>
+	<Material ID="13" Name="Oak_English_Cluster_Branch_Mat" TwoSided="1" UserData="" VertexOpacity="0" FlipNormalsOnBackside="0">
+		<Map Index="0" File="Oak_English_Cluster_Branch_Color.dds" />
+		<Map Index="1" File="Oak_English_Cluster_Branch_Normal.dds" />
+		<Map Index="2" File="Oak_English_Cluster_Branch_SS.dds" />
+	</Material>
+	<Material ID="14" Name="Oak_English_Cluster_Leaf_Summer_Mat" TwoSided="1" UserData="" VertexOpacity="0" FlipNormalsOnBackside="0">
+		<Map Index="0" File="Oak_English_Cluster_Leaf_Summer_Color.dds" />
+		<Map Index="1" File="Oak_English_Cluster_Leaf_Summer_Normal.dds" />
+		<Map Index="2" File="Oak_English_Cluster_Leaf_Summer_SS.dds" />
+	</Material>
+	<Material ID="23456" Name="Oak_Hero_Field_Mat" TwoSided="1" UserData="" VertexOpacity="0" FlipNormalsOnBackside="0">
+		<Map Index="0" File="Oak_Hero_Field_Color.dds" />
+		<Map Index="1" File="Oak_Hero_Field_Normal.dds" />
+		<Map Index="2" File="Oak_Hero_Field_SS.dds" />
+	</Material>
+</Materials>

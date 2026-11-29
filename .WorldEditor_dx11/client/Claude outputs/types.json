@@ -1,0 +1,36 @@
+{
+  "types": [
+    {
+      "id": "d:/ymir work/tree/shye/asian/baiyang2.gr2",
+      "model": "d:/ymir work/tree/shye/asian/baiyang2.gr2",
+      "speedtree_wind": {
+        "strength": 0.25,
+        "response_time": 8.516,
+        "start_height": 0.376,
+        "shared": {
+          "bend": 20,
+          "oscillation": 20,
+          "speed": 0.5,
+          "turbulence": 1.0
+        },
+        "branch1": {
+          "bend": 17,
+          "oscillation": 12,
+          "speed": 0.9,
+          "turbulence": 0.6
+        },
+        "branch2": {
+          "bend": 10,
+          "oscillation": 10,
+          "speed": 1.6,
+          "turbulence": 0.6
+        },
+        "ripple": {
+          "amount": 30,
+          "speed": 9.0,
+          "shimmer": 0.35
+        }
+      }
+    }
+  ]
+}

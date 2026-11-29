@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- ATH64 / Metin2 DX11 client texture packer.
+     Names match what the client looks for next to the diffuse texture:
+       <name>_color.dds      RGB color (sRGB), A opacity     -> gr2 diffuse (t0, alpha test on leaves)
+       <name>_color_n.dds    tangent-space normal             -> GetMaterialMap("_n.dds")   (t6)
+       <name>_color_orm.dds  R AO, G roughness, B metallic    -> GetMaterialMap("_orm.dds") (t12)
+       <name>_color_h.dds    height (grey, 0.5 = flat)        -> GetMaterialMap("_h.dds")   (t13 relief, t7 VS displacement)
+     Constant maps are not written (ForceTextures=false): the client uses its defaults. -->
+<SpeedTreeTexturePacker Shader="ATH64_Metin2.fx" ForceTextures="false" >
+    <Texture0 Suffix="_color" Type="Texture" MipGenerationFlag="AlphaIsOpacity" />
+    <Texture1 Suffix="_color_n" MipGenerationFlag="RgbIsNormal" />
+    <Texture2 Suffix="_color_orm" />
+    <Texture3 Suffix="_color_h" />
+</SpeedTreeTexturePacker>
