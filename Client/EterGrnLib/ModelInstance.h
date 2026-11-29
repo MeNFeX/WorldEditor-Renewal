@@ -66,12 +66,16 @@ class CGrannyModelInstance : public CGraphicCollisionObject
 		void	SetMaterialImagePointer(const char* c_szImageName, CGraphicImage* pImage);
 		void	SetMaterialData(const char* c_szImageName, const SMaterialData& c_rkMaterialData);
 		void	SetSpecularInfo(const char* c_szMtrlName, BOOL bEnable, float fPower) const;
+		void	SetBaseSpecular(BOOL bEnable, float fPower, BYTE bSphereMapIndex = 0);
 
 		void	SetMainModelPointer(CGrannyModel* pkModel, CGraphicVertexBuffer* pkSharedDefromableVertexBuffer);
 		void	SetLinkedModelPointer(CGrannyModel* pkModel, CGraphicVertexBuffer* pkSharedDefromableVertexBuffer, CGrannyModelInstance** ppkSkeletonInst);
 
 		// Motion
 		void	SetMotionPointer(const CGrannyMotion* pMotion, float blendTime=0.0f, int loopCount=0, float speedRatio=1.0f);
+		void	ClearEmbeddedMotion();
+		void	SetHoldRoot(BOOL bHold) { m_bHoldRoot = bHold ? TRUE : FALSE; }
+		void	SetPoseScale(float fX, float fY, float fZ) { m_fPoseScaleX = fX; m_fPoseScaleY = fY; m_fPoseScaleZ = fZ; }
 		void	ChangeMotionPointer(const CGrannyMotion* pMotion, int loopCount=0, float speedRatio=1.0f);
 		void	SetMotionAtEnd() const;
 		bool	IsMotionPlaying() const;
@@ -166,6 +170,10 @@ class CGrannyModelInstance : public CGraphicCollisionObject
 		// Attaching Data
 		const CGrannyModelInstance *	mc_pParentInstance;
 		int								m_iParentBoneIndex;
+		BOOL							m_bHoldRoot;
+		float						m_fPoseScaleX;
+		float						m_fPoseScaleY;
+		float						m_fPoseScaleZ;
 
 		// Game Data
 		float							m_fLocalTime;

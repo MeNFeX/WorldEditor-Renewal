@@ -8,6 +8,7 @@
 #pragma once
 
 #include <shellapi.h>
+#include <string>
 #include "ViewportManager.h"
 #include "Dialog/DlgPerspective.h"
 
@@ -26,6 +27,7 @@ class CWorldEditorView : public CView
 	public:
 		void Initialize();
 		void Process();
+		void RequestModelScreenshot();
 
 		// Overrides
 		// ClassWizard generated virtual function overrides
@@ -79,6 +81,12 @@ class CWorldEditorView : public CView
 		void RunRButtonDown();
 		void RunRButtonUp();
 		BOOL RunMouseWheel (short zDelta);
+		bool HitScreenshotButton (CPoint point);
+		void DrawScreenshotButton();
+		void BeginScreenshotSnip();
+		void CancelScreenshotSnip();
+		void FinishScreenshotSnip (const RECT & kRect);
+		void DrawScreenshotSnip();
 
 		// Generated message map functions
 	protected:
@@ -110,6 +118,15 @@ class CWorldEditorView : public CView
 		bool m_isControlKey;
 		bool m_bInitialized;
 		bool m_isLocked;
+		bool m_bScreenshotPending;
+		bool m_bScreenshotHover;
+		bool m_bScreenshotSnip;
+		bool m_bScreenshotDragging;
+		bool m_bScreenshotCrop;
+		POINT m_kSnipAnchor;
+		RECT m_kSnipRect;
+		RECT m_kScreenshotCrop;
+		std::string m_strScreenshotPath;
 
 		CDlgPerspective* m_pDlgPerspective;
 };

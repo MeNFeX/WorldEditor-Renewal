@@ -138,11 +138,29 @@ void CSceneEffect::OnRender (BOOL bClear)
 	pMapManagerAccessor->CMapManager::SetEnvironmentDataPtr (c_pEnvironmentData);
 
 	pMapManagerAccessor->BeginEnvironment();
+	if (pMapManagerAccessor->IsMapOutdoor() && c_pEnvironmentData &&
+		(c_pEnvironmentData->bSkyBoxTextureRenderMode || !c_pEnvironmentData->SkyBoxGradientColorVector.empty() || !c_pEnvironmentData->strCloudTextureFileName.empty()))
+	{
+		CMapOutdoor & rkMap = pMapManagerAccessor->GetMapOutdoorRef();
+		rkMap.SetVisiblePart (CMapOutdoor::PART_SKY, true);
+		rkMap.SetVisiblePart (CMapOutdoor::PART_CLOUD, true);
+		rkMap.RenderSky();
+		rkMap.RenderCloud();
+	}
 	///////////////////////////////////////////////////////////////////////////////////////////////
 
 	if (!m_bUsingSceneObject && m_bShowCharacter)
 	{
 		RenderBackGroundCharacter (0.0f, 0.0f, 0.0f);
+	}
+	if (m_bShowWeapon && m_bWeaponLoaded)
+	{
+		m_WeaponInstance.SetPosition (0.0f, 0.0f, 0.0f);
+		m_WeaponInstance.SetRotation (45.0f);
+		m_WeaponInstance.Update();
+		m_WeaponInstance.Transform();
+		m_WeaponInstance.Deform();
+		m_WeaponInstance.Render();
 	}
 	RenderBackGroundTile();
 
@@ -207,6 +225,45 @@ void CSceneEffect::SetCursorVisibility (BOOL bShow)
 void CSceneEffect::SetCharacterVisibility (BOOL bShow)
 {
 	m_bShowCharacter = bShow;
+}
+
+void CSceneEffect::SetWeaponVisibility (BOOL bShow)
+{
+	m_bShowWeapon = bShow;
+}
+
+bool CSceneEffect::LoadWeaponModel (const char * c_szFileName)
+{
+	if (!c_szFileName || !c_szFileName[0])
+		return false;
+	if (!CResourceManager::Instance().IsFileExist (c_szFileName))
+	{
+		LogBoxf ("The file [%s] is not a model or doesn't exist", c_szFileName);
+		return false;
+	}
+
+	CGraphicThing * pThing = (CGraphicThing*)CResourceManager::Instance().GetResourcePointer (c_szFileName);
+	if (!pThing)
+		return false;
+
+	pThing->AddReference();
+	if (pThing->IsEmpty() || pThing->GetModelCount() < 1)
+	{
+		pThing->Release();
+		LogBoxf ("%s is not a model", c_szFileName);
+		return false;
+	}
+
+	m_WeaponInstance.Clear();
+	m_WeaponInstance.ReserveModelThing (1);
+	m_WeaponInstance.ReserveModelInstance (1);
+	m_WeaponInstance.RegisterModelThing (0, pThing);
+	m_WeaponInstance.SetModelInstance (0, 0, 0);
+	pThing->Release();
+
+	m_bWeaponLoaded = TRUE;
+	m_bShowWeapon = TRUE;
+	return true;
 }
 
 void CSceneEffect::SetBoundingSphereVisibility (BOOL bShow)
@@ -605,6 +662,8 @@ CSceneEffect::CSceneEffect()
 	m_bUsingSceneObject = FALSE;
 	m_bShowCursor = TRUE;
 	m_bShowCharacter = TRUE;
+	m_bShowWeapon = TRUE;
+	m_bWeaponLoaded = FALSE;
 	m_bShowBoundingSphere = TRUE;
 
 	CWorldEditorApp * pApp = (CWorldEditorApp*)AfxGetApp();
@@ -619,6 +678,7 @@ CSceneEffect::CSceneEffect()
 }
 CSceneEffect::~CSceneEffect()
 {
+	m_WeaponInstance.Clear();
 	delete m_pEffectTranslationDialog;
 	m_pEffectTranslationDialog = NULL;
 }

@@ -34,8 +34,11 @@ void CSceneObject::Refresh()
 	{
 		return;
 	}
+	ApplyModelSpecular();
 	if (SetMotionThing (pMotion) == false)
 	{
+		if (m_bPlayGr2Animation)
+			m_ActorInstanceAccessor.PlayModelAnimation (TRUE);
 		return;
 	}
 
@@ -81,6 +84,8 @@ void CSceneObject::RefreshAttachingData()
 {
 	m_ActorInstanceAccessor.ClearAttachingEffect();
 	m_ActorInstanceAccessor.ClearAttachingObject();
+	m_ActorInstanceAccessor.ClearAttachingHair();
+	int iHairSlot = 2;
 	for (DWORD i = 0; i < m_pObjectData->GetAttachingDataCount(); ++i)
 	{
 		NRaceData::TAttachingData *pData;
@@ -105,13 +110,79 @@ void CSceneObject::RefreshAttachingData()
 			}
 
 			case NRaceData::ATTACHING_DATA_TYPE_OBJECT:
+			case NRaceData::ATTACHING_DATA_TYPE_WING:
 			{
 				NRaceData::TAttachingObjectData * pObjectData = pData->pObjectData;
-				m_ActorInstanceAccessor.AttachObject (pObjectData->strFileName.c_str(), pData->strAttachingBoneName.c_str());
+				if (!pObjectData)
+					break;
+				if (NRaceData::ATTACHING_DATA_TYPE_WING == pData->dwType && pData->strAttachingBoneName.empty())
+					break;
+				m_ActorInstanceAccessor.AttachObject (pObjectData->strFileName.c_str(), pData->strAttachingBoneName.c_str(), NRaceData::ATTACHING_DATA_TYPE_WING == pData->dwType);
+				break;
+			}
+
+			case NRaceData::ATTACHING_DATA_TYPE_HAIR:
+			{
+				NRaceData::TAttachingObjectData * pObjectData = pData->pObjectData;
+				if (pObjectData)
+					m_ActorInstanceAccessor.AttachHair (pObjectData->strFileName.c_str(), iHairSlot++);
 				break;
 			}
 		}
 	}
+
+	ApplyModelSpecular();
+	if (m_bPlayGr2Animation)
+		m_ActorInstanceAccessor.PlayModelAnimation (TRUE);
+}
+
+void CSceneObject::SetModelSpecular (BOOL bEnable, int iPower)
+{
+	if (iPower < 0)
+		iPower = 0;
+	if (iPower > 100)
+		iPower = 100;
+
+	m_bModelSpecular = bEnable;
+	m_iModelSpecularPower = iPower;
+	ApplyModelSpecular();
+}
+
+void CSceneObject::SetPlayGr2Animation (BOOL bPlay)
+{
+	m_bPlayGr2Animation = bPlay ? TRUE : FALSE;
+	m_ActorInstanceAccessor.PlayModelAnimation (m_bPlayGr2Animation);
+}
+
+void CSceneObject::ApplyModelSpecular()
+{
+	const float fPower = m_bModelSpecular ? (m_iModelSpecularPower / 100.0f) : 0.0f;
+	const BOOL bEnable = m_bModelSpecular ? TRUE : FALSE;
+
+	BYTE bBodyIndex = 0;
+	if (m_pObjectData)
+	{
+		bBodyIndex = CActorInstanceAccessor::SpecularSphereMapIndex (m_pObjectData->GetModelFileName());
+		if (CObjectData::MODEL_TYPE_ITEM == m_pObjectData->GetModelTypeReference()
+			&& CItemData::ITEM_TYPE_WEAPON == m_pObjectData->GetEquipmentTypeReference())
+			bBodyIndex = 1;
+	}
+
+	const DWORD dwModelCount = m_ActorInstanceAccessor.GetLODControllerCount();
+	for (DWORD i = 0; i < dwModelCount; ++i)
+	{
+		CGrannyLODController * pLOD = m_ActorInstanceAccessor.GetLODControllerPointer (i);
+		if (!pLOD)
+			continue;
+
+		CGrannyModelInstance * pModel = pLOD->GetModelInstance();
+		if (!pModel)
+			continue;
+
+		pModel->SetBaseSpecular (bEnable, fPower, bBodyIndex);
+	}
+
+	m_ActorInstanceAccessor.SetAttachingSpecular (bEnable, fPower);
 }
 
 void CSceneObject::FitCamera()

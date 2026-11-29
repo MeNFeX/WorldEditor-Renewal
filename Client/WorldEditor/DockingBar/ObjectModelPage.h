@@ -12,6 +12,9 @@
 #include "ObjectModelCollisionSubPage.h"
 #include "ObjectModelAttachObjectSubPage.h"
 #include "ObjectModelAttachEffectSubPage.h"
+#include "../UI/GTColorDialogDlg.h"
+
+class CSashScaleDialog;
 
 /////////////////////////////////////////////////////////////////////////////
 // CObjectModelPage dialog
@@ -25,6 +28,11 @@ class CObjectModelPage : public CPageCtrl
 
 		void Initialize();
 		void UpdateUI();
+		BOOL LoadModelFile (const char * c_szPath);
+		void SetGuideChecked (BOOL bShow);
+		void SetViewportColor (COLORREF color);
+		bool IsBackgroundPickerOpen() const;
+		~CObjectModelPage();
 
 		// Dialog Data
 		//{{AFX_DATA(CObjectModelPage)
@@ -48,9 +56,12 @@ class CObjectModelPage : public CPageCtrl
 
 		void UpdateAttachedDataComboBox();
 		void UpdateBoneComboBox();
+		void UpdateWingBoneComboBox();
 
 		void SelectModelType (DWORD dwModeIndex);
 		void SelectAttachingDataPage (DWORD dwPageIndex);
+		void ApplySpecularFromUI();
+		void ApplyColorGradeFromUI();
 
 		// Generated message map functions
 		//{{AFX_MSG(CObjectModelPage)
@@ -64,9 +75,18 @@ class CObjectModelPage : public CPageCtrl
 		afx_msg void OnCheckAttachingBoneEnable();
 		afx_msg void OnCheckShowingCollisionDataFlag();
 		afx_msg void OnMakeObject();
+		afx_msg void OnMakeHair();
+		afx_msg void OnMakeWing();
+		afx_msg void OnSashScale();
 		afx_msg void OnObjectModelMakeEffect();
 		afx_msg void OnObjectModelSaveAttr();
 		afx_msg void OnModelNew();
+		afx_msg void OnCheckSpecular();
+		afx_msg void OnCheckGr2Animation();
+		afx_msg void OnCheckShowGrid();
+		afx_msg void OnBackgroundColor();
+		afx_msg void OnBackgroundDefault();
+		afx_msg void OnHScroll (UINT nSBCode, UINT nPos, CScrollBar * pScrollBar);
 		//}}AFX_MSG
 		DECLARE_MESSAGE_MAP()
 
@@ -81,6 +101,25 @@ class CObjectModelPage : public CPageCtrl
 
 		CComboBox m_ctrlAttachingData;
 		CComboBox m_ctrlAttachingBone;
+		CSliderCtrl m_ctrlSpecularPower;
+		CSliderCtrl m_ctrlBrightness;
+		CSliderCtrl m_ctrlSaturation;
+		CSliderCtrl m_ctrlContrast;
+		CSliderCtrl m_ctrlHue;
+		CSliderCtrl m_ctrlVibrance;
+		CSliderCtrl m_ctrlSharpness;
+
+		class CBackgroundColorObserver : public CGTColorDialogDlg::IObserver
+		{
+			public:
+				CObjectModelPage * m_pPage;
+				virtual void SendColor (COLORREF & rColor);
+		};
+
+		CBackgroundColorObserver m_kBackgroundObserver;
+		CGTColorDialogDlg * m_pBackgroundDlg;
+		CSashScaleDialog * m_pSashScaleDlg;
+		bool m_bIgnoreBackground;
 
 		std::string m_strLoadedPath;
 };

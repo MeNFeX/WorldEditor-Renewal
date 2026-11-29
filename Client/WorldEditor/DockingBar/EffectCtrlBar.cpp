@@ -10,7 +10,7 @@
 #endif
 
 const int c_iTemporaryWidth = 0;
-const int c_iTemporaryHeight = 280;
+const int c_iTemporaryHeight = 304;
 
 /////////////////////////////////////////////////////////////////////////////
 // CEffectCtrlBar
@@ -152,14 +152,35 @@ int CEffectCtrlBar::OnCreate (LPCREATESTRUCT lpCreateStruct)
 	m_pageTab.SetTemporaryHeight (0);
 	m_pageTab.ShowWindow (SW_SHOW);
 
-	m_pageParticle.SetTemporaryHeight (c_iTemporaryHeight);
 	m_pageParticle.ShowWindow (SW_HIDE);
-	m_pageMesh.SetTemporaryHeight (c_iTemporaryHeight);
 	m_pageMesh.ShowWindow (SW_HIDE);
-	m_pageLight.SetTemporaryHeight (c_iTemporaryHeight);
 	m_pageLight.ShowWindow (SW_HIDE);
+	PlaceEffectPages();
 
 	return 0;
+}
+
+void CEffectCtrlBar::PlaceEffectPages()
+{
+	int iTop = c_iTemporaryHeight;
+	int iLeft = c_iTemporaryWidth;
+	if (m_pageTab.GetSafeHwnd())
+	{
+		CRect rcTab;
+		m_pageTab.GetWindowRect (&rcTab);
+		ScreenToClient (&rcTab);
+		if (rcTab.bottom > rcTab.top)
+			iTop = rcTab.bottom + 8;
+		iLeft = rcTab.left;
+		m_pageTab.SetWindowPos (&CWnd::wndTop, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+	}
+
+	m_pageParticle.SetTemporaryHeight (iTop);
+	m_pageMesh.SetTemporaryHeight (iTop);
+	m_pageLight.SetTemporaryHeight (iTop);
+	RepositioningWindow (m_pageParticle, iLeft, iTop);
+	RepositioningWindow (m_pageMesh, iLeft, iTop);
+	RepositioningWindow (m_pageLight, iLeft, iTop);
 }
 
 void CEffectCtrlBar::OnSize (UINT nType, int cx, int cy)
@@ -173,7 +194,5 @@ void CEffectCtrlBar::OnSize (UINT nType, int cx, int cy)
 		pWnd = (CPageCtrl*)pWnd->GetNextWindow();
 	}
 
-	RepositioningWindow (m_pageParticle, c_iTemporaryWidth, c_iTemporaryHeight);
-	RepositioningWindow (m_pageMesh, c_iTemporaryWidth, c_iTemporaryHeight);
-	RepositioningWindow (m_pageLight, c_iTemporaryWidth, c_iTemporaryHeight);
+	PlaceEffectPages();
 }

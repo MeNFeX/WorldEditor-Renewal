@@ -44,6 +44,8 @@ class CEffectTimeBar : public CDialog
 		// Implementation
 	protected:
 		void CreateBitmapButton (int iButtonID, int iBitmapID, CBitmap & rBitmap);
+		void RefreshZoomLabel();
+		void ArmPositionGizmo (int iArrowSet);
 
 		// Generated message map functions
 		//{{AFX_MSG(CEffectTimeBar)
@@ -66,6 +68,7 @@ class CEffectTimeBar : public CDialog
 		CGraphCtrl m_GraphCtrl;
 
 		DWORD m_dwSelectedIndex;
+		int m_iRestoredHeight;
 
 		CBitmap m_BitmapPlay;
 		CBitmap m_BitmapPlayLoop;

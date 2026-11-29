@@ -65,6 +65,7 @@ class CMapTerrainPage : public CPageCtrl
 		void UpdateBrushShape();
 		void SelectBrushShapeButton (int nId);
 		void UpdateBrushType();
+		void CheckBrushTypeButtons (int nId);
 		void UpdateBrushApply();
 		void UpdateBrushSize();
 		void UpdateBrushStrength();
@@ -80,6 +81,14 @@ class CMapTerrainPage : public CPageCtrl
 		afx_msg void OnSelectBrushTypePlateau();
 		afx_msg void OnSelectBrushTypeNoise();
 		afx_msg void OnSelectBrushTypeSmooth();
+		afx_msg void OnSelectBrushTypeLevel();
+		afx_msg void OnSelectBrushTypeTerrace();
+		afx_msg void OnSelectBrushTypeFill();
+		afx_msg void OnSelectBrushTypeCut();
+		afx_msg void OnSelectBrushTypeAverage();
+		afx_msg void OnSelectBrushTypeCliff();
+		afx_msg void OnSelectBrushTypeErode();
+		afx_msg void OnSelectBrushTypeHills();
 		afx_msg void OnHScroll (UINT nSBCode, UINT nPos, CScrollBar* pScrollBar);
 		afx_msg void OnSelectHeightBrush();
 		afx_msg void OnSelectTextureBrush();
@@ -88,6 +97,7 @@ class CMapTerrainPage : public CPageCtrl
 		afx_msg void OnButtonAddtexture();
 		afx_msg void OnKeydownListTerraintexture (NMHDR* pNMHDR, LRESULT* pResult);
 		afx_msg void OnCheckEraser();
+		afx_msg void OnCheckFallenLeaves();
 		afx_msg void OnCheckTerrain0();
 		afx_msg void OnCheckTerrain1();
 		afx_msg void OnCheckTerrain2();
@@ -115,6 +125,14 @@ class CMapTerrainPage : public CPageCtrl
 		CBitmap m_BitmapPlateauBrush;
 		CBitmap m_BitmapNoiseBrush;
 		CBitmap m_BitmapSmoothBrush;
+		CBitmap m_BitmapLevelBrush;
+		CBitmap m_BitmapTerraceBrush;
+		CBitmap m_BitmapFillBrush;
+		CBitmap m_BitmapCutBrush;
+		CBitmap m_BitmapAverageBrush;
+		CBitmap m_BitmapCliffBrush;
+		CBitmap m_BitmapErodeBrush;
+		CBitmap m_BitmapHillsBrush;
 
 		CBitmap m_BitmapBrushShapeCircle;
 		CBitmap m_BitmapBrushShapeSquare;

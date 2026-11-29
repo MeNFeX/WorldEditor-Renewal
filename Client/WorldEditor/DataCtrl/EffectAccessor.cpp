@@ -1097,11 +1097,14 @@ void CEffectAccessor::Clear()
 CParticleSystemData* CEffectAccessor::AllocParticle()
 {
 	CEffectAccessor::TEffectElement EffectElement;
-	memset (&EffectElement, 0, sizeof (TEffectElement));
-
 	EffectElement.bVisible = TRUE;
-
 	EffectElement.strName = "Particle";
+	EffectElement.pBase = NULL;
+	EffectElement.pParticle = NULL;
+	EffectElement.pMesh = NULL;
+	EffectElement.pLight = NULL;
+	EffectElement.pSound = NULL;
+
 	EffectElement.iType = CEffectAccessor::EFFECT_ELEMENT_TYPE_PARTICLE;
 
 	EffectElement.pParticle = new CParticleAccessor;
@@ -1118,11 +1121,14 @@ CParticleSystemData* CEffectAccessor::AllocParticle()
 CEffectMeshScript* CEffectAccessor::AllocMesh()
 {
 	CEffectAccessor::TEffectElement EffectElement;
-	memset (&EffectElement, 0, sizeof (TEffectElement));
-
 	EffectElement.bVisible = TRUE;
-
 	EffectElement.strName = "Mesh";
+	EffectElement.pBase = NULL;
+	EffectElement.pParticle = NULL;
+	EffectElement.pMesh = NULL;
+	EffectElement.pLight = NULL;
+	EffectElement.pSound = NULL;
+
 	EffectElement.iType = CEffectAccessor::EFFECT_ELEMENT_TYPE_MESH;
 
 	EffectElement.pMesh = new CMeshAccessor;
@@ -1139,11 +1145,14 @@ CEffectMeshScript* CEffectAccessor::AllocMesh()
 CLightData* CEffectAccessor::AllocLight()
 {
 	CEffectAccessor::TEffectElement EffectElement;
-	memset (&EffectElement, 0, sizeof (TEffectElement));
-
 	EffectElement.bVisible = TRUE;
-
 	EffectElement.strName = "Light";
+	EffectElement.pBase = NULL;
+	EffectElement.pParticle = NULL;
+	EffectElement.pMesh = NULL;
+	EffectElement.pLight = NULL;
+	EffectElement.pSound = NULL;
+
 	EffectElement.iType = CEffectAccessor::EFFECT_ELEMENT_TYPE_LIGHT;
 
 	EffectElement.pLight = new CLightAccessor;

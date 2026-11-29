@@ -72,6 +72,14 @@ BEGIN_MESSAGE_MAP (CMapTerrainPage, CPageCtrl)
 	ON_BN_CLICKED (IDC_MAP_TERRAIN_BRUSH_PLATEAU, OnSelectBrushTypePlateau)
 	ON_BN_CLICKED (IDC_MAP_TERRAIN_BRUSH_NOISE, OnSelectBrushTypeNoise)
 	ON_BN_CLICKED (IDC_MAP_TERRAIN_BRUSH_SMOOTH, OnSelectBrushTypeSmooth)
+	ON_BN_CLICKED (IDC_MAP_TERRAIN_BRUSH_LEVEL, OnSelectBrushTypeLevel)
+	ON_BN_CLICKED (IDC_MAP_TERRAIN_BRUSH_TERRACE, OnSelectBrushTypeTerrace)
+	ON_BN_CLICKED (IDC_MAP_TERRAIN_BRUSH_FILL, OnSelectBrushTypeFill)
+	ON_BN_CLICKED (IDC_MAP_TERRAIN_BRUSH_CUT, OnSelectBrushTypeCut)
+	ON_BN_CLICKED (IDC_MAP_TERRAIN_BRUSH_AVERAGE, OnSelectBrushTypeAverage)
+	ON_BN_CLICKED (IDC_MAP_TERRAIN_BRUSH_CLIFF, OnSelectBrushTypeCliff)
+	ON_BN_CLICKED (IDC_MAP_TERRAIN_BRUSH_ERODE, OnSelectBrushTypeErode)
+	ON_BN_CLICKED (IDC_MAP_TERRAIN_BRUSH_HILLS, OnSelectBrushTypeHills)
 	ON_WM_HSCROLL()
 	ON_BN_CLICKED (IDC_CHECK_HEIGHTBRUSH, OnSelectHeightBrush)
 	ON_BN_CLICKED (IDC_CHECK_TEXTUREBRUSH, OnSelectTextureBrush)
@@ -85,6 +93,7 @@ BEGIN_MESSAGE_MAP (CMapTerrainPage, CPageCtrl)
 	ON_NOTIFY (LVN_ITEMCHANGED, IDC_LIST_TERRAINTEXTURE, OnItemchangedListTerraintexture)
 	ON_BN_CLICKED (IDC_MAP_TERRAIN_BRUSH_SMOOTH, OnSelectBrushTypeSmooth)
 	ON_BN_CLICKED (IDC_CHECK_DRAW_ON_BLANK_TILE_ONLY, OnCheckDrawOnBlankTileOnly)
+	ON_BN_CLICKED (IDC_CHECK_FALLEN_LEAVES, OnCheckFallenLeaves)
 	ON_BN_CLICKED (IDC_WE_WATER_SET0, OnButtonWaterSet0)
 	ON_BN_CLICKED (IDC_WE_WATER_PLUS, OnButtonWaterPlus)
 	ON_BN_CLICKED (IDC_WE_WATER_MINUS, OnButtonWaterMinus)
@@ -108,12 +117,20 @@ BOOL CMapTerrainPage::Create (CWnd * pParent)
 	CreateBitmapButton ((CButton*)GetDlgItem (IDC_MAP_TERRAIN_BRUSH_PLATEAU), IDB_MAP_TERRAIN_BRUSH_PLATEAU, m_BitmapPlateauBrush);
 	CreateBitmapButton ((CButton*)GetDlgItem (IDC_MAP_TERRAIN_BRUSH_NOISE), IDB_MAP_TERRAIN_BRUSH_NOISE, m_BitmapNoiseBrush);
 	CreateBitmapButton ((CButton*)GetDlgItem (IDC_MAP_TERRAIN_BRUSH_SMOOTH), IDB_MAP_TERRAIN_BRUSH_SMOOTH, m_BitmapSmoothBrush);
+	CreateBitmapButton ((CButton*)GetDlgItem (IDC_MAP_TERRAIN_BRUSH_LEVEL), IDB_MAP_TERRAIN_BRUSH_LEVEL, m_BitmapLevelBrush);
+	CreateBitmapButton ((CButton*)GetDlgItem (IDC_MAP_TERRAIN_BRUSH_TERRACE), IDB_MAP_TERRAIN_BRUSH_TERRACE, m_BitmapTerraceBrush);
+	CreateBitmapButton ((CButton*)GetDlgItem (IDC_MAP_TERRAIN_BRUSH_FILL), IDB_MAP_TERRAIN_BRUSH_FILL, m_BitmapFillBrush);
+	CreateBitmapButton ((CButton*)GetDlgItem (IDC_MAP_TERRAIN_BRUSH_CUT), IDB_MAP_TERRAIN_BRUSH_CUT, m_BitmapCutBrush);
+	CreateBitmapButton ((CButton*)GetDlgItem (IDC_MAP_TERRAIN_BRUSH_AVERAGE), IDB_MAP_TERRAIN_BRUSH_AVERAGE, m_BitmapAverageBrush);
+	CreateBitmapButton ((CButton*)GetDlgItem (IDC_MAP_TERRAIN_BRUSH_CLIFF), IDB_MAP_TERRAIN_BRUSH_CLIFF, m_BitmapCliffBrush);
+	CreateBitmapButton ((CButton*)GetDlgItem (IDC_MAP_TERRAIN_BRUSH_ERODE), IDB_MAP_TERRAIN_BRUSH_ERODE, m_BitmapErodeBrush);
+	CreateBitmapButton ((CButton*)GetDlgItem (IDC_MAP_TERRAIN_BRUSH_HILLS), IDB_MAP_TERRAIN_BRUSH_HILLS, m_BitmapHillsBrush);
 
 	CreateBitmapButton ((CButton*)GetDlgItem (IDC_MAP_TERRAIN_BRUSH_SHAPE_CIRCLE), IDB_MAP_TERRAIN_BRUSH_SHAPE_CIRCLE, m_BitmapBrushShapeCircle);
 	CreateBitmapButton ((CButton*)GetDlgItem (IDC_MAP_TERRAIN_BRUSH_SHAPE_SQUARE), IDB_MAP_TERRAIN_BRUSH_SHAPE_SQUARE, m_BitmapBrushShapeSquare);
 	CreateBitmapButton ((CButton*)GetDlgItem (IDC_MAP_TERRAIN_BRUSH_SHAPE_TRIANGLE), IDB_MAP_TERRAIN_BRUSH_SHAPE_TRIANGLE, m_BitmapBrushShapeTriangle);
 
-	CheckRadioButton (IDC_MAP_TERRAIN_BRUSH_UP, IDC_MAP_TERRAIN_BRUSH_SMOOTH, IDC_MAP_TERRAIN_BRUSH_UP);
+	CheckBrushTypeButtons (IDC_MAP_TERRAIN_BRUSH_UP);
 	CheckDlgButton (IDC_MAP_TERRAIN_BRUSH_SHAPE_CIRCLE, 1);
 	CheckDlgButton (IDC_MAP_TERRAIN_BRUSH_SHAPE_SQUARE, 0);
 	CheckDlgButton (IDC_MAP_TERRAIN_BRUSH_SHAPE_TRIANGLE, 0);
@@ -123,6 +140,8 @@ BOOL CMapTerrainPage::Create (CWnd * pParent)
 	CheckDlgButton (IDC_CHECK_WATERBRUSH,	0);
 	CheckDlgButton (IDC_CHECK_ERASER,		0);
 	CheckDlgButton (IDC_CHECK_ERASERWATER,	0);
+	CheckDlgButton (IDC_CHECK_FALLEN_LEAVES, 0);
+	CTerrainAccessor::SetFallenLeaves (false);
 
 	m_ctrBrushScale.SetRange (0, 30);
 	m_ctrStrengthScale.SetRange (1, 128);
@@ -161,8 +180,9 @@ BOOL CMapTerrainPage::Create (CWnd * pParent)
 		m_ctrTerrainTexList.MoveWindow (&rcList);
 	}
 	const int iButtonY = rcList.bottom + 2;
-	m_btnChangeTexture.Create ("Change Texture", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, CRect (rcList.left, iButtonY, rcList.left + 110, iButtonY + 22), this, IDC_WE_TEXTURE_CHANGE);
-	m_btnRemoveTexture.Create ("Remove Texture", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, CRect (rcList.left + 116, iButtonY, rcList.left + 226, iButtonY + 22), this, IDC_WE_TEXTURE_REMOVE);
+	const int iHalf = (rcList.Width() - 4) / 2;
+	m_btnChangeTexture.Create ("Change Texture", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, CRect (rcList.left, iButtonY, rcList.left + iHalf, iButtonY + 22), this, IDC_WE_TEXTURE_CHANGE);
+	m_btnRemoveTexture.Create ("Remove Texture", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, CRect (rcList.left + iHalf + 4, iButtonY, rcList.right, iButtonY + 22), this, IDC_WE_TEXTURE_REMOVE);
 
 	return TRUE;
 }
@@ -197,6 +217,8 @@ void CMapTerrainPage::OnHScroll (UINT nSBCode, UINT nPos, CScrollBar* pScrollBar
 		CheckDlgButton (IDC_CHECK_HEIGHTBRUSH, 0);
 		CheckDlgButton (IDC_CHECK_TEXTUREBRUSH, 0);
 		CheckDlgButton (IDC_CHECK_WATERBRUSH, 1);
+		CheckDlgButton (IDC_CHECK_FALLEN_LEAVES, 0);
+		CTerrainAccessor::SetFallenLeaves (false);
 		UpdateBrushApply();
 	}
 }
@@ -374,6 +396,46 @@ void CMapTerrainPage::UpdateBrushType()
 			pMapManagerAccessor->SetBrushType (CTerrainAccessor::BRUSH_TYPE_SMOOTH);
 			SetDlgItemText (IDC_MAP_TERRAIN_BRUSH_TYPE_PRINT, "Smooth");
 		}
+		else if (TRUE == IsDlgButtonChecked (IDC_MAP_TERRAIN_BRUSH_LEVEL))
+		{
+			pMapManagerAccessor->SetBrushType (CTerrainAccessor::BRUSH_TYPE_LEVEL);
+			SetDlgItemText (IDC_MAP_TERRAIN_BRUSH_TYPE_PRINT, "Mesa");
+		}
+		else if (TRUE == IsDlgButtonChecked (IDC_MAP_TERRAIN_BRUSH_TERRACE))
+		{
+			pMapManagerAccessor->SetBrushType (CTerrainAccessor::BRUSH_TYPE_TERRACE);
+			SetDlgItemText (IDC_MAP_TERRAIN_BRUSH_TYPE_PRINT, "Steps");
+		}
+		else if (TRUE == IsDlgButtonChecked (IDC_MAP_TERRAIN_BRUSH_FILL))
+		{
+			pMapManagerAccessor->SetBrushType (CTerrainAccessor::BRUSH_TYPE_FILL);
+			SetDlgItemText (IDC_MAP_TERRAIN_BRUSH_TYPE_PRINT, "Dunes");
+		}
+		else if (TRUE == IsDlgButtonChecked (IDC_MAP_TERRAIN_BRUSH_CUT))
+		{
+			pMapManagerAccessor->SetBrushType (CTerrainAccessor::BRUSH_TYPE_CUT);
+			SetDlgItemText (IDC_MAP_TERRAIN_BRUSH_TYPE_PRINT, "Crater");
+		}
+		else if (TRUE == IsDlgButtonChecked (IDC_MAP_TERRAIN_BRUSH_AVERAGE))
+		{
+			pMapManagerAccessor->SetBrushType (CTerrainAccessor::BRUSH_TYPE_AVERAGE);
+			SetDlgItemText (IDC_MAP_TERRAIN_BRUSH_TYPE_PRINT, "Ridge");
+		}
+		else if (TRUE == IsDlgButtonChecked (IDC_MAP_TERRAIN_BRUSH_CLIFF))
+		{
+			pMapManagerAccessor->SetBrushType (CTerrainAccessor::BRUSH_TYPE_CLIFF);
+			SetDlgItemText (IDC_MAP_TERRAIN_BRUSH_TYPE_PRINT, "Cliff");
+		}
+		else if (TRUE == IsDlgButtonChecked (IDC_MAP_TERRAIN_BRUSH_ERODE))
+		{
+			pMapManagerAccessor->SetBrushType (CTerrainAccessor::BRUSH_TYPE_ERODE);
+			SetDlgItemText (IDC_MAP_TERRAIN_BRUSH_TYPE_PRINT, "River");
+		}
+		else if (TRUE == IsDlgButtonChecked (IDC_MAP_TERRAIN_BRUSH_HILLS))
+		{
+			pMapManagerAccessor->SetBrushType (CTerrainAccessor::BRUSH_TYPE_HILLS);
+			SetDlgItemText (IDC_MAP_TERRAIN_BRUSH_TYPE_PRINT, "Peaks");
+		}
 	}
 }
 
@@ -444,40 +506,120 @@ void CMapTerrainPage::OnSelectBrushShapeTriangle()
 	}
 }
 
+void CMapTerrainPage::CheckBrushTypeButtons (int nId)
+{
+	const int anId[] =
+	{
+		IDC_MAP_TERRAIN_BRUSH_UP,
+		IDC_MAP_TERRAIN_BRUSH_DOWN,
+		IDC_MAP_TERRAIN_BRUSH_PLATEAU,
+		IDC_MAP_TERRAIN_BRUSH_NOISE,
+		IDC_MAP_TERRAIN_BRUSH_SMOOTH,
+		IDC_MAP_TERRAIN_BRUSH_LEVEL,
+		IDC_MAP_TERRAIN_BRUSH_TERRACE,
+		IDC_MAP_TERRAIN_BRUSH_FILL,
+		IDC_MAP_TERRAIN_BRUSH_CUT,
+		IDC_MAP_TERRAIN_BRUSH_AVERAGE,
+		IDC_MAP_TERRAIN_BRUSH_CLIFF,
+		IDC_MAP_TERRAIN_BRUSH_ERODE,
+		IDC_MAP_TERRAIN_BRUSH_HILLS,
+	};
+
+	for (int i = 0; i < (int) (sizeof (anId) / sizeof (anId[0])); ++i)
+		CheckDlgButton (anId[i], anId[i] == nId ? 1 : 0);
+}
+
 void CMapTerrainPage::OnSelectBrushTypeUp()
 {
-	CheckRadioButton (IDC_MAP_TERRAIN_BRUSH_UP, IDC_MAP_TERRAIN_BRUSH_SMOOTH, IDC_MAP_TERRAIN_BRUSH_UP);
+	CheckBrushTypeButtons (IDC_MAP_TERRAIN_BRUSH_UP);
 	UpdateBrushType();
 	OnSelectHeightBrush();
 }
 
 void CMapTerrainPage::OnSelectBrushTypeDown()
 {
-	CheckRadioButton (IDC_MAP_TERRAIN_BRUSH_UP, IDC_MAP_TERRAIN_BRUSH_SMOOTH, IDC_MAP_TERRAIN_BRUSH_DOWN);
+	CheckBrushTypeButtons (IDC_MAP_TERRAIN_BRUSH_DOWN);
 	UpdateBrushType();
 	OnSelectHeightBrush();
 }
 
 void CMapTerrainPage::OnSelectBrushTypePlateau()
 {
-	CheckRadioButton (IDC_MAP_TERRAIN_BRUSH_UP, IDC_MAP_TERRAIN_BRUSH_SMOOTH, IDC_MAP_TERRAIN_BRUSH_PLATEAU);
+	CheckBrushTypeButtons (IDC_MAP_TERRAIN_BRUSH_PLATEAU);
 	UpdateBrushType();
 	OnSelectHeightBrush();
 }
 
 void CMapTerrainPage::OnSelectBrushTypeNoise()
 {
-	CheckRadioButton (IDC_MAP_TERRAIN_BRUSH_UP, IDC_MAP_TERRAIN_BRUSH_SMOOTH, IDC_MAP_TERRAIN_BRUSH_NOISE);
+	CheckBrushTypeButtons (IDC_MAP_TERRAIN_BRUSH_NOISE);
 	UpdateBrushType();
 	OnSelectHeightBrush();
 }
 
 void CMapTerrainPage::OnSelectBrushTypeSmooth()
 {
-	CheckRadioButton (IDC_MAP_TERRAIN_BRUSH_UP, IDC_MAP_TERRAIN_BRUSH_SMOOTH, IDC_MAP_TERRAIN_BRUSH_SMOOTH);
+	CheckBrushTypeButtons (IDC_MAP_TERRAIN_BRUSH_SMOOTH);
 	UpdateBrushType();
 	OnSelectHeightBrush();
 }
+
+void CMapTerrainPage::OnSelectBrushTypeLevel()
+{
+	CheckBrushTypeButtons (IDC_MAP_TERRAIN_BRUSH_LEVEL);
+	UpdateBrushType();
+	OnSelectHeightBrush();
+}
+
+void CMapTerrainPage::OnSelectBrushTypeTerrace()
+{
+	CheckBrushTypeButtons (IDC_MAP_TERRAIN_BRUSH_TERRACE);
+	UpdateBrushType();
+	OnSelectHeightBrush();
+}
+
+void CMapTerrainPage::OnSelectBrushTypeFill()
+{
+	CheckBrushTypeButtons (IDC_MAP_TERRAIN_BRUSH_FILL);
+	UpdateBrushType();
+	OnSelectHeightBrush();
+}
+
+void CMapTerrainPage::OnSelectBrushTypeCut()
+{
+	CheckBrushTypeButtons (IDC_MAP_TERRAIN_BRUSH_CUT);
+	UpdateBrushType();
+	OnSelectHeightBrush();
+}
+
+void CMapTerrainPage::OnSelectBrushTypeAverage()
+{
+	CheckBrushTypeButtons (IDC_MAP_TERRAIN_BRUSH_AVERAGE);
+	UpdateBrushType();
+	OnSelectHeightBrush();
+}
+
+void CMapTerrainPage::OnSelectBrushTypeCliff()
+{
+	CheckBrushTypeButtons (IDC_MAP_TERRAIN_BRUSH_CLIFF);
+	UpdateBrushType();
+	OnSelectHeightBrush();
+}
+
+void CMapTerrainPage::OnSelectBrushTypeErode()
+{
+	CheckBrushTypeButtons (IDC_MAP_TERRAIN_BRUSH_ERODE);
+	UpdateBrushType();
+	OnSelectHeightBrush();
+}
+
+void CMapTerrainPage::OnSelectBrushTypeHills()
+{
+	CheckBrushTypeButtons (IDC_MAP_TERRAIN_BRUSH_HILLS);
+	UpdateBrushType();
+	OnSelectHeightBrush();
+}
+
 
 void CMapTerrainPage::OnSelectHeightBrush()
 {
@@ -485,6 +627,8 @@ void CMapTerrainPage::OnSelectHeightBrush()
 	CheckDlgButton (IDC_CHECK_TEXTUREBRUSH, 0);
 	CheckDlgButton (IDC_CHECK_WATERBRUSH, 0);
 	CheckDlgButton (IDC_CHECK_ERASER, 0);
+	CheckDlgButton (IDC_CHECK_FALLEN_LEAVES, 0);
+	CTerrainAccessor::SetFallenLeaves (false);
 	// 	CheckDlgButton(IDC_CHECK_SHADOWBRUSH, 0);
 
 	m_ctrTerrainTexturePreview.UpdatePreview (0);
@@ -799,6 +943,8 @@ void CMapTerrainPage::OnCheckEraser()
 	CheckDlgButton (IDC_CHECK_TEXTUREBRUSH,	1);
 	CheckDlgButton (IDC_CHECK_WATERBRUSH,	0);
 	CheckDlgButton (IDC_CHECK_DRAW_ON_BLANK_TILE_ONLY, 0);
+	CheckDlgButton (IDC_CHECK_FALLEN_LEAVES, 0);
+	CTerrainAccessor::SetFallenLeaves (false);
 	// 	CheckDlgButton(IDC_CHECK_SHADOWBRUSH,	0);
 	UpdateBrushApply();
 
@@ -858,6 +1004,8 @@ void CMapTerrainPage::OnCheckWaterbrush()
 	CheckDlgButton (IDC_CHECK_HEIGHTBRUSH, 0);
 	CheckDlgButton (IDC_CHECK_TEXTUREBRUSH, 0);
 	CheckDlgButton (IDC_CHECK_WATERBRUSH, 1);
+	CheckDlgButton (IDC_CHECK_FALLEN_LEAVES, 0);
+	CTerrainAccessor::SetFallenLeaves (false);
 	// 	CheckDlgButton(IDC_CHECK_SHADOWBRUSH, 0);
 	UpdateBrushApply();
 
@@ -878,6 +1026,8 @@ void CMapTerrainPage::OnCheckEraserwater()
 	CheckDlgButton (IDC_CHECK_HEIGHTBRUSH, 0);
 	CheckDlgButton (IDC_CHECK_TEXTUREBRUSH, 0);
 	CheckDlgButton (IDC_CHECK_WATERBRUSH, 1);
+	CheckDlgButton (IDC_CHECK_FALLEN_LEAVES, 0);
+	CTerrainAccessor::SetFallenLeaves (false);
 	CheckDlgButton (IDC_CHECK_DRAW_ON_BLANK_TILE_ONLY, 0);
 	// 	CheckDlgButton(IDC_CHECK_SHADOWBRUSH, 0);
 	UpdateBrushApply();
@@ -920,6 +1070,31 @@ void CMapTerrainPage::OnCheckEraserwater()
 //
 //	pMapManagerAccessor->SetEraseShadow(TRUE == IsDlgButtonChecked(IDC_CHECK_SHADOWERASER));
 //}
+
+void CMapTerrainPage::OnCheckFallenLeaves()
+{
+	CWorldEditorApp * pApplication = (CWorldEditorApp*) AfxGetApp();
+	CMapManagerAccessor * pMapManagerAccessor = pApplication->GetMapManagerAccessor();
+
+	if (!pMapManagerAccessor)
+	{
+		return;
+	}
+
+	const bool bLeaves = (TRUE == IsDlgButtonChecked (IDC_CHECK_FALLEN_LEAVES));
+	if (bLeaves)
+	{
+		CheckDlgButton (IDC_CHECK_HEIGHTBRUSH, 0);
+		CheckDlgButton (IDC_CHECK_TEXTUREBRUSH, 1);
+		CheckDlgButton (IDC_CHECK_WATERBRUSH, 0);
+		CheckDlgButton (IDC_CHECK_ERASER, 0);
+		pMapManagerAccessor->SetEraseTexture (false);
+	}
+	UpdateBrushApply();
+	pMapManagerAccessor->EditingEnd();
+	CTerrainAccessor::SetFallenLeaves (bLeaves);
+	CTerrainAccessor::SetFallenLeafStrength ((BYTE) pMapManagerAccessor->GetBrushStrength());
+}
 
 void CMapTerrainPage::OnCheckDrawOnBlankTileOnly()
 {

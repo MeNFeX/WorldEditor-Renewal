@@ -138,6 +138,9 @@ CStartTimeAccssor StartTimeAccessor;
 CEffectTimeBar::CEffectTimeBar (CWnd* pParent /*=NULL*/)
 	: CDialog (CEffectTimeBar::IDD, pParent)
 {
+	m_dwSelectedIndex = 0xffffffff;
+	m_iRestoredHeight = 0;
+
 	//{{AFX_DATA_INIT(CEffectTimeBar)
 	// NOTE: the ClassWizard will add member initialization here
 	//}}AFX_DATA_INIT
@@ -181,6 +184,9 @@ void CEffectTimeBar::Initialize()
 	m_GraphCtrl.SetValueType (CGraphCtrl::VALUE_TYPE_CENTER);
 
 	m_EffectTimeGraph.Initialize();
+	CheckDlgButton (IDC_EFFECT_TIME_BAR_XYZ, TRUE);
+	CheckDlgButton (IDC_EFFECT_TIME_BAR_XYYZZX, FALSE);
+	RefreshZoomLabel();
 }
 
 void CEffectTimeBar::SetData (DWORD dwSelectedIndex)
@@ -190,10 +196,18 @@ void CEffectTimeBar::SetData (DWORD dwSelectedIndex)
 	CWorldEditorApp * pApplication = (CWorldEditorApp*)AfxGetApp();
 	CEffectAccessor * pEffectAccessor = pApplication->GetEffectAccessor();
 
-	CEffectAccessor::TEffectElement * pElement;
+	CEffectAccessor::TEffectElement * pElement = NULL;
 	if (!pEffectAccessor->GetElement (dwSelectedIndex, &pElement))
 	{
-		return;
+		if (pEffectAccessor->GetElementCount() > 0 && pEffectAccessor->GetElement (0, &pElement))
+		{
+			dwSelectedIndex = 0;
+			m_dwSelectedIndex = 0;
+		}
+		else
+		{
+			return;
+		}
 	}
 
 	int iCurSel = m_ctrlGraphList.GetCurSel();
@@ -204,11 +218,11 @@ void CEffectTimeBar::SetData (DWORD dwSelectedIndex)
 		m_ctrlGraphList.DeleteString (0);
 	}
 
-	m_ctrlGraphList.InsertString (0, "StartTime");
+	m_ctrlGraphList.InsertString (0, "Start");
 	// FIXME not implemented! -- ipkn
 	//m_ctrlGraphList.InsertString(2, "Visible");
 
-	m_ctrlGraphList.InsertString (1, "Position");
+	m_ctrlGraphList.InsertString (1, "Pozitie");
 
 	/*switch(pElement->iType)
 	{
@@ -223,7 +237,7 @@ void CEffectTimeBar::SetData (DWORD dwSelectedIndex)
 			break;
 	}*/
 
-	m_ctrlGraphList.SelectString (0, "StartTime");
+	m_ctrlGraphList.SelectString (0, "Start");
 	if (iCurSel != -1 && iCurSel < m_ctrlGraphList.GetCount())
 	{
 		CString str;
@@ -280,6 +294,7 @@ void CEffectTimeBar::SelectGraph (DWORD dwSelectedIndex, DWORD dwGraphType)
 				m_GraphCtrl.SetAccessorPointer(&VisibleAccessor);
 				break;*/
 	}
+	RefreshZoomLabel();
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -306,17 +321,15 @@ int CEffectTimeBar::OnCreate (LPCREATESTRUCT lpCreateStruct)
 
 void CEffectTimeBar::CreateButtons()
 {
-	CreateBitmapButton (IDC_EFFECT_TIME_BAR_PLAY, IDB_EFFECT_PLAY, m_BitmapPlay);
-	CreateBitmapButton (IDC_EFFECT_TIME_BAR_PLAY_LOOP, IDB_EFFECT_PLAY_LOOP, m_BitmapPlayLoop);
-	CreateBitmapButton (IDC_EFFECT_TIME_BAR_STOP, IDB_EFFECT_STOP, m_BitmapStop);
-
-	CreateBitmapButton (IDC_EFFECT_TIME_BAR_ZOOM_IN, IDB_EFFECT_ZOOM_IN_HORIZON, m_BitmapZoomIn);
-	CreateBitmapButton (IDC_EFFECT_TIME_BAR_ZOOM_OUT, IDB_EFFECT_ZOOM_OUT_HORIZON, m_BitmapZoomOut);
-	CreateBitmapButton (IDC_EFFECT_TIME_BAR_MINIMIZE, IDB_EFFECT_MINIMIZE, m_BitmapMinimize);
-	CreateBitmapButton (IDC_EFFECT_TIME_BAR_MAXIMIZE, IDB_EFFECT_MAXIMIZE, m_BitmapMaximize);
-
-	CreateBitmapButton (IDC_EFFECT_TIME_BAR_XYZ, IDB_EFFECT_XYZ, m_BitmapXYZ);
-	CreateBitmapButton (IDC_EFFECT_TIME_BAR_XYYZZX, IDB_EFFECT_XYYZZX, m_BitmapXYYZZX);
+	SetDlgItemText (IDC_EFFECT_TIME_BAR_PLAY, "Reda");
+	SetDlgItemText (IDC_EFFECT_TIME_BAR_PLAY_LOOP, "Bucla");
+	SetDlgItemText (IDC_EFFECT_TIME_BAR_STOP, "Stop");
+	SetDlgItemText (IDC_EFFECT_TIME_BAR_ZOOM_IN_HORIZON, "Zoom +");
+	SetDlgItemText (IDC_EFFECT_TIME_BAR_ZOOM_OUT_HORIZON, "Zoom -");
+	SetDlgItemText (IDC_EFFECT_TIME_BAR_XYZ, "Axe");
+	SetDlgItemText (IDC_EFFECT_TIME_BAR_XYYZZX, "Plane");
+	SetDlgItemText (IDC_EFFECT_TIME_BAR_MINIMIZE, "Min");
+	SetDlgItemText (IDC_EFFECT_TIME_BAR_MAXIMIZE, "Max");
 }
 
 void CEffectTimeBar::OnLButtonDown (UINT nFlags, CPoint point)
@@ -372,12 +385,14 @@ BOOL CEffectTimeBar::OnCommand (WPARAM wParam, LPARAM lParam)
 void CEffectTimeBar::OnZoomInHorizon()
 {
 	m_GraphCtrl.ZoomInHorizon();
+	RefreshZoomLabel();
 
 	CheckDlgButton (IDC_EFFECT_TIME_BAR_ZOOM_IN_HORIZON, FALSE);
 }
 void CEffectTimeBar::OnZoomOutHorizon()
 {
 	m_GraphCtrl.ZoomOutHorizon();
+	RefreshZoomLabel();
 
 	CheckDlgButton (IDC_EFFECT_TIME_BAR_ZOOM_OUT_HORIZON, FALSE);
 }
@@ -403,6 +418,10 @@ void CEffectTimeBar::OnStop()
 	CSceneEffect * pSceneEffect = pApplication->GetSceneEffect();
 
 	pSceneEffect->Stop();
+
+	CheckDlgButton (IDC_EFFECT_TIME_BAR_PLAY, FALSE);
+	CheckDlgButton (IDC_EFFECT_TIME_BAR_PLAY_LOOP, FALSE);
+	CheckDlgButton (IDC_EFFECT_TIME_BAR_STOP, FALSE);
 }
 
 void CEffectTimeBar::OnMinimize()
@@ -415,7 +434,15 @@ void CEffectTimeBar::OnMinimize()
 
 	CRect Rect;
 	GetWindowRect (&Rect);
-	MoveWindow (Rect.left, Rect.top, Rect.Width(), Rect.Height() - 283);
+	m_iRestoredHeight = Rect.Height();
+
+	CRect rcGraph;
+	m_EffectTimeGraph.GetWindowRect (&rcGraph);
+	int iHeight = rcGraph.top - Rect.top;
+	if (iHeight < 48)
+		iHeight = 48;
+
+	MoveWindow (Rect.left, Rect.top, Rect.Width(), iHeight);
 }
 
 void CEffectTimeBar::OnMaximize()
@@ -423,26 +450,57 @@ void CEffectTimeBar::OnMaximize()
 	GetDlgItem (IDC_EFFECT_TIME_BAR_MAXIMIZE)->ShowWindow (FALSE);
 	GetDlgItem (IDC_EFFECT_TIME_BAR_MINIMIZE)->ShowWindow (TRUE);
 
-	CheckDlgButton (IDC_EFFECT_TIME_BAR_MAXIMIZE, FALSE);
+	CheckDlgButton (IDC_EFFECT_TIME_BAR_MINIMIZE, FALSE);
 	CheckDlgButton (IDC_EFFECT_TIME_BAR_MAXIMIZE, FALSE);
 
 	CRect Rect;
 	GetWindowRect (&Rect);
-	MoveWindow (Rect.left, Rect.top, Rect.Width(), Rect.Height() + 283);
+	int iHeight = (m_iRestoredHeight > Rect.Height()) ? m_iRestoredHeight : Rect.Height() + 283;
+	MoveWindow (Rect.left, Rect.top, Rect.Width(), iHeight);
+}
+
+void CEffectTimeBar::RefreshZoomLabel()
+{
+	const char * c_szHelp = (m_ctrlGraphList.GetCurSel() == 1)
+		? "Pozitie: Ctrl+click stanga adauga un punct. Trage punctul ca sa schimbi timpul. Ctrl+click dreapta sterge. Axe muta pe X Y Z, Plane muta pe planuri."
+		: "Start: trage linia portocalie ca sa muti pornirea. Linia verde este redarea de acum. Banda albastra si linia rosie din dreapta sunt durata, in secunde.";
+	SetDlgItemText (IDC_EFFECT_TIME_BAR_INFO, c_szHelp);
+}
+
+void CEffectTimeBar::ArmPositionGizmo (int iArrowSet)
+{
+	CPickingArrows::SetArrowSets (iArrowSet);
+	CheckDlgButton (IDC_EFFECT_TIME_BAR_XYZ, iArrowSet == 0);
+	CheckDlgButton (IDC_EFFECT_TIME_BAR_XYYZZX, iArrowSet != 0);
+
+	CWorldEditorApp * pApplication = (CWorldEditorApp*)AfxGetApp();
+	CEffectAccessor * pEffectAccessor = pApplication->GetEffectAccessor();
+	CSceneEffect * pSceneEffect = pApplication->GetSceneEffect();
+	if (!pEffectAccessor || !pSceneEffect)
+		return;
+
+	CEffectAccessor::TEffectElement * pElement = NULL;
+	if (!pEffectAccessor->GetElement (m_dwSelectedIndex, &pElement) || !pElement || !pElement->pBase)
+		return;
+
+	if (pElement->pBase->GetPositionCount() == 0)
+		pElement->pBase->InsertPosition (0.0f);
+
+	pSceneEffect->SelectEffectElement (m_dwSelectedIndex);
+	pSceneEffect->SetSelectedPositionIndex (0);
+	pSceneEffect->SetCursorVisibility (TRUE);
+
+	m_ctrlGraphList.SetCurSel (1);
+	SelectGraph (m_dwSelectedIndex, 1);
+	m_GraphCtrl.SetSelectedIndex (0);
 }
 
 void CEffectTimeBar::OnEffectTimeBarXyz()
 {
-	// TODO: Add your control notification handler code here
-	CPickingArrows::SetArrowSets (0);
-	CheckDlgButton (IDC_EFFECT_TIME_BAR_XYZ, TRUE);
-	CheckDlgButton (IDC_EFFECT_TIME_BAR_XYYZZX, FALSE);
+	ArmPositionGizmo (0);
 }
 
 void CEffectTimeBar::OnEffectTimeBarXyyzzx()
 {
-	// TODO: Add your control notification handler code here
-	CPickingArrows::SetArrowSets (1);
-	CheckDlgButton (IDC_EFFECT_TIME_BAR_XYZ, FALSE);
-	CheckDlgButton (IDC_EFFECT_TIME_BAR_XYYZZX, TRUE);
+	ArmPositionGizmo (1);
 }

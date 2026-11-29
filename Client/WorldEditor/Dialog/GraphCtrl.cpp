@@ -12,19 +12,98 @@ void CGraphCtrl::GraphBegin()
 	STATEMANAGER.SaveTransform (D3DTS_PROJECTION, &matIdentity);
 	STATEMANAGER.SaveTransform (D3DTS_VIEW, &matIdentity);
 	STATEMANAGER.SaveTransform (D3DTS_WORLD, &matIdentity);
-	SetOrtho2D (1024.0f, 768.0f, 400.0f);
-	SetClearColor (1.0f, 1.0f, 1.0f);
-	Clear();
+
+	m_bGraphViewport = false;
+	m_iDrawnWidth = 0;
+	m_iDrawnHeight = 0;
+
+	UINT uBackW = 0;
+	UINT uBackH = 0;
+	GetBackBufferSize (&uBackW, &uBackH);
+
+	int iWidth = m_iWidth;
+	int iHeight = m_iHeight;
+	if (uBackW > 0 && iWidth > (int) uBackW)
+		iWidth = (int) uBackW;
+	if (uBackH > 0 && iHeight > (int) uBackH)
+		iHeight = (int) uBackH;
+
+	if (ms_lpd3dDevice && iWidth > 1 && iHeight > 1 &&
+		SUCCEEDED (ms_lpd3dDevice->GetViewport (&m_SavedViewport)))
+	{
+		D3DVIEWPORT9 vp;
+		vp.X = 0;
+		vp.Y = 0;
+		vp.Width = (DWORD) iWidth;
+		vp.Height = (DWORD) iHeight;
+		vp.MinZ = 0.0f;
+		vp.MaxZ = 1.0f;
+
+		if (SUCCEEDED (ms_lpd3dDevice->SetViewport (&vp)))
+		{
+			m_bGraphViewport = true;
+			m_iDrawnWidth = iWidth;
+			m_iDrawnHeight = iHeight;
+			SetOrtho2D ((float) iWidth, (float) iHeight, 400.0f);
+
+			D3DRECT rcClear;
+			rcClear.x1 = 0;
+			rcClear.y1 = 0;
+			rcClear.x2 = iWidth;
+			rcClear.y2 = iHeight;
+			ms_lpd3dDevice->Clear (1, &rcClear, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER, 0xFFFFFFFF, 1.0f, 0);
+		}
+	}
+
+	if (!m_bGraphViewport)
+	{
+		SetOrtho2D (1024.0f, 768.0f, 400.0f);
+		SetClearColor (1.0f, 1.0f, 1.0f);
+		Clear();
+	}
+
 	Begin();
 }
 
 void CGraphCtrl::GraphEnd (RECT * pRect, HWND hWnd)
 {
 	End();
-	Show (pRect, hWnd);
+
+	RECT rcPresent;
+	if (m_bGraphViewport && m_iDrawnWidth > 0 && m_iDrawnHeight > 0)
+	{
+		rcPresent.left = 0;
+		rcPresent.top = 0;
+		rcPresent.right = m_iDrawnWidth;
+		rcPresent.bottom = m_iDrawnHeight;
+		Show (&rcPresent, hWnd);
+		if (ms_lpd3dDevice)
+			ms_lpd3dDevice->SetViewport (&m_SavedViewport);
+	}
+	else
+	{
+		Show (pRect, hWnd);
+	}
+
 	STATEMANAGER.RestoreTransform (D3DTS_WORLD);
 	STATEMANAGER.RestoreTransform (D3DTS_VIEW);
 	STATEMANAGER.RestoreTransform (D3DTS_PROJECTION);
+}
+
+void CGraphCtrl::RenderLifeBand (float fLifeTime)
+{
+	if (m_iWidth <= m_ixTemporary || m_iHeight <= m_iyTemporary)
+		return;
+
+	int ix = m_ixTemporary;
+	TimeToScreen (fLifeTime, &ix);
+	if (ix < m_ixTemporary)
+		ix = m_ixTemporary;
+	if (ix > m_iWidth)
+		ix = m_iWidth;
+
+	SetDiffuseColor (0.78f, 0.90f, 1.0f);
+	RenderBar2d ((float) m_ixTemporary, 1.0f, (float) ix, (float) (m_iHeight - m_iyTemporary));
 }
 
 void CGraphCtrl::Render()
@@ -51,7 +130,10 @@ void CGraphCtrl::RenderGraph()
 	int ix, iy;
 	int iBoxHalfSize = 3;
 
-	SetDiffuseColor (1.0f, 0.0f, 0.0f);
+	if (GRAPH_TYPE_BOOLEAN == m_iGraphType)
+		SetDiffuseColor (1.0f, 0.45f, 0.05f);
+	else
+		SetDiffuseColor (1.0f, 0.15f, 0.15f);
 	for (i = 0; i < dwCount; ++i)
 	{
 		m_pAccessor->GetTime (i, &fTime);
@@ -81,6 +163,15 @@ void CGraphCtrl::RenderGraph()
 	if (dwCount)
 		switch (m_iGraphType)
 		{
+			case GRAPH_TYPE_BOOLEAN:
+				SetDiffuseColor (1.0f, 0.45f, 0.05f);
+				for (i = 0; i < dwCount; ++i)
+				{
+					RenderLine2d ((float) m_PointVector[i].ix, (float) m_iyTemporary,
+								 (float) m_PointVector[i].ix, (float) (m_iHeight - m_iyTemporary));
+				}
+				break;
+
 			case GRAPH_TYPE_BRIDGE:
 				if (dwCount > 1)
 					for (i = 0; i < dwCount - 1; i += 2)
@@ -124,8 +215,8 @@ void CGraphCtrl::RenderTimeLine (float fTime)
 	int ix;
 	TimeToScreen (fTime, &ix);
 
-	SetDiffuseColor (0.3f, 0.7f, 0.3f);
-	RenderBox2d (ix - 2, 0, ix + 2, m_iHeight - m_iyTemporary + 5);
+	SetDiffuseColor (0.05f, 0.62f, 0.18f);
+	RenderBox2d (ix - 4, 0, ix + 4, m_iHeight - m_iyTemporary);
 }
 
 void CGraphCtrl::RenderEndLine (float fTime)
@@ -156,7 +247,8 @@ void CGraphCtrl::RenderGrid()
 	{
 		CGraphicTextInstance * pInstance = m_HorizontalTextLine[dwTimeCount];
 
-		//pInstance->Render();
+		if (pInstance)
+			pInstance->Render();
 	}
 }
 
@@ -211,7 +303,8 @@ void CGraphCtrl::UpdateHorizontalLine (int iStartPosition, int iZoom)
 		int ix = m_ixTemporary + i * m_ixGridStep;
 		int iy = m_iHeight - 13;
 
-		_snprintf (szTime, 16, "%d", (iStartPosition + i) * iZoom);
+		float fSecond = (iStartPosition + (int) i) * iZoom / 10.0f;
+		_snprintf (szTime, 16, (fSecond < 10.0f) ? "%.1f" : "%.0f", fSecond);
 		pInstance->SetValue (szTime);
 		pInstance->SetPosition (ix, iy);
 		pInstance->Update();
@@ -297,8 +390,10 @@ void CGraphCtrl::OnMouseMove (int ix, int iy)
 	{
 		TPoint & rPoint = m_PointVector[i];
 
-		if (abs (ix - rPoint.ix) < 5)
-			if (abs (iy - rPoint.iy) < 5)
+		const int iHitX = (GRAPH_TYPE_BOOLEAN == m_iGraphType) ? 8 : 5;
+		const int iHitY = (GRAPH_TYPE_BOOLEAN == m_iGraphType) ? m_iHeight : 5;
+		if (abs (ix - rPoint.ix) < iHitX)
+			if (abs (iy - rPoint.iy) < iHitY)
 			{
 				m_dwSelectedIndex = i;
 			}
@@ -357,8 +452,10 @@ void CGraphCtrl::OnLButtonDown (int ix, int iy)
 	{
 		TPoint & rPoint = m_PointVector[i];
 
-		if (abs (ix - rPoint.ix) < 5)
-			if (abs (iy - rPoint.iy) < 5)
+		const int iHitX = (GRAPH_TYPE_BOOLEAN == m_iGraphType) ? 8 : 5;
+		const int iHitY = (GRAPH_TYPE_BOOLEAN == m_iGraphType) ? m_iHeight : 5;
+		if (abs (ix - rPoint.ix) < iHitX)
+			if (abs (iy - rPoint.iy) < iHitY)
 			{
 				m_dwGrippedIndex = i;
 			}
@@ -451,7 +548,11 @@ CGraphCtrl::CGraphCtrl()
 
 	m_fxPosition = 0.0f;
 	m_fyPosition = 0.0f;
-	m_iHorizontalZoom = 2;
+	m_iHorizontalZoom = 5;
+	m_bGraphViewport = false;
+	m_iDrawnWidth = 0;
+	m_iDrawnHeight = 0;
+	memset (&m_SavedViewport, 0, sizeof (m_SavedViewport));
 
 	m_ixTemporary = 0;
 	m_iyTemporary = 0;

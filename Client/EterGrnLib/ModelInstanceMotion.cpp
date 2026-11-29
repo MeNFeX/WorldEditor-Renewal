@@ -106,6 +106,23 @@ void CGrannyModelInstance::SetMotionPointer(const CGrannyMotion * pMotion, float
 	//Tracef("easeIn %f\n", blendTime);
 }
 
+void CGrannyModelInstance::ClearEmbeddedMotion()
+{
+	if (m_pgrnCtrl)
+	{
+		GrannySetControlEaseOutCurve(m_pgrnCtrl, m_fLocalTime, m_fLocalTime, 1.0f, 1.0f, 0.0f, 0.0f);
+		GrannySetControlEaseIn(m_pgrnCtrl, false);
+		GrannySetControlEaseOut(m_pgrnCtrl, true);
+		GrannyCompleteControlAt(m_pgrnCtrl, m_fLocalTime);
+		GrannyFreeControlIfComplete(m_pgrnCtrl);
+		m_pgrnCtrl = NULL;
+		m_pgrnAni = NULL;
+	}
+
+	if (m_pgrnModelInstance)
+		GrannyFreeCompletedModelControls(m_pgrnModelInstance);
+}
+
 void CGrannyModelInstance::ChangeMotionPointer(const CGrannyMotion* pMotion, int loopCount, float speedRatio)
 {
 	granny_model_instance * pgrnModelInstance = m_pgrnModelInstance;

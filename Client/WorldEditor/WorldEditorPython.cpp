@@ -309,6 +309,15 @@ static WePyObject * PyInit_WorldEditor()
 	s_PyModule_AddIntConstant (pModule, "BRUSH_TYPE_PLATEAU", CTerrainAccessor::BRUSH_TYPE_PLATEAU);
 	s_PyModule_AddIntConstant (pModule, "BRUSH_TYPE_NOISE", CTerrainAccessor::BRUSH_TYPE_NOISE);
 	s_PyModule_AddIntConstant (pModule, "BRUSH_TYPE_SMOOTH", CTerrainAccessor::BRUSH_TYPE_SMOOTH);
+	s_PyModule_AddIntConstant (pModule, "BRUSH_TYPE_LEVEL", CTerrainAccessor::BRUSH_TYPE_LEVEL);
+	s_PyModule_AddIntConstant (pModule, "BRUSH_TYPE_TERRACE", CTerrainAccessor::BRUSH_TYPE_TERRACE);
+	s_PyModule_AddIntConstant (pModule, "BRUSH_TYPE_FILL", CTerrainAccessor::BRUSH_TYPE_FILL);
+	s_PyModule_AddIntConstant (pModule, "BRUSH_TYPE_CUT", CTerrainAccessor::BRUSH_TYPE_CUT);
+	s_PyModule_AddIntConstant (pModule, "BRUSH_TYPE_AVERAGE", CTerrainAccessor::BRUSH_TYPE_AVERAGE);
+	s_PyModule_AddIntConstant (pModule, "BRUSH_TYPE_CLIFF", CTerrainAccessor::BRUSH_TYPE_CLIFF);
+	s_PyModule_AddIntConstant (pModule, "BRUSH_TYPE_ERODE", CTerrainAccessor::BRUSH_TYPE_ERODE);
+	s_PyModule_AddIntConstant (pModule, "BRUSH_TYPE_HILLS", CTerrainAccessor::BRUSH_TYPE_HILLS);
+	s_PyModule_AddIntConstant (pModule, "BRUSH_TYPE_MAX", CTerrainAccessor::BRUSH_TYPE_MAX);
 	return pModule;
 }
 

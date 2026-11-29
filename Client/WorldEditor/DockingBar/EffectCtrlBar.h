@@ -45,6 +45,7 @@ class CEffectCtrlBar : public CSizingControlBar
 		// Operations
 	public:
 		void UpdatePage();
+		void PlaceEffectPages();
 
 		// Overrides
 		// ClassWizard generated virtual function overrides

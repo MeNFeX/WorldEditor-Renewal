@@ -50,6 +50,11 @@ class CMainFrame : public CFrameWnd
 
 		void RunLoadMapEvent();
 		void AcceptMapFolderDrop (HDROP hDrop);
+		void QueueDroppedGranny (const char * c_szPath);
+		void LoadDroppedGranny (const char * c_szPath);
+		void ToggleObjectGuides();
+		bool IsViewportColorOpen() const;
+		bool IsEffectToolForeground() const;
 
 		void PlayEffect();
 
@@ -105,6 +110,7 @@ class CMainFrame : public CFrameWnd
 		afx_msg void OnInterfaceFontSize (UINT nId);
 		afx_msg void OnUpdateInterfaceFontSize (CCmdUI * pCmdUI);
 		//}}AFX_MSG
+		afx_msg LRESULT OnLoadDroppedGrannyMsg (WPARAM wParam, LPARAM lParam);
 		DECLARE_MESSAGE_MAP()
 };
 

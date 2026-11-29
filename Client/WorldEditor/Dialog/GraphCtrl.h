@@ -64,6 +64,9 @@ class CGraphCtrl : public CScreen
 		void SetValueType (int iType);
 		void SetAccessorPointer (IValueAccessor * pAccessor);
 		void SetSize (int iWidth, int iHeight);
+		int GetWidth() const { return m_iWidth; }
+		int GetHeight() const { return m_iHeight; }
+		int GetHorizontalZoom() const { return m_iHorizontalZoom; }
 
 		void Move (float fx, float fy);
 
@@ -73,6 +76,7 @@ class CGraphCtrl : public CScreen
 		void Render();
 		void RenderTimeLine (float fTime);
 		void RenderEndLine (float fTime);
+		void RenderLifeBand (float fLifeTime);
 
 		void ZoomInHorizon();
 		void ZoomOutHorizon();
@@ -132,4 +136,9 @@ class CGraphCtrl : public CScreen
 		TTextInstanceVector m_VerticalTextLine;
 
 		CGraphicTextInstance::TPool m_textInstancePool;
+
+		D3DVIEWPORT9 m_SavedViewport;
+		bool m_bGraphViewport;
+		int m_iDrawnWidth;
+		int m_iDrawnHeight;
 };

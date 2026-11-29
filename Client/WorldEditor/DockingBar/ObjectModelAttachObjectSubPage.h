@@ -17,6 +17,7 @@ class CObjectModelAttachObjectSubPage : public CDialog
 		BOOL Create (CWnd * pParent, const CRect & c_rRect);
 		void SetAttachingIndex (DWORD dwIndex);
 		void UpdateUI();
+		void LoadModelFile();
 
 		// Dialog Data
 		//{{AFX_DATA(CObjectModelAttachObjectSubPage)

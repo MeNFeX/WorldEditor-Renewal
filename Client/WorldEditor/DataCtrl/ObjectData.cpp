@@ -89,6 +89,8 @@ BOOL CObjectData::GetObjectDataPointer (DWORD dwIndex, NRaceData::TAttachingData
 	{
 		case NRaceData::ATTACHING_DATA_TYPE_OBJECT:
 		case NRaceData::ATTACHING_DATA_TYPE_EFFECT:
+		case NRaceData::ATTACHING_DATA_TYPE_HAIR:
+		case NRaceData::ATTACHING_DATA_TYPE_WING:
 			*ppAttachingData = &m_AttachingDataVector[dwIndex];
 			break;
 		default:
@@ -137,6 +139,38 @@ DWORD CObjectData::CreateAttachingObjectData()
 	rData.isAttaching = TRUE;
 	rData.dwAttachingModelIndex = 0;
 	rData.strAttachingBoneName = "Bip01";
+	rData.pObjectData = m_AttachingObjectDataPool.Alloc();
+	rData.pObjectData->strFileName = "";
+
+	return m_AttachingDataVector.size() - 1;
+}
+
+DWORD CObjectData::CreateAttachingHairData()
+{
+	NRaceData::TAttachingData AttachingData;
+	m_AttachingDataVector.push_back (AttachingData);
+
+	NRaceData::TAttachingData & rData = m_AttachingDataVector[m_AttachingDataVector.size() - 1];
+	rData.dwType = NRaceData::ATTACHING_DATA_TYPE_HAIR;
+	rData.isAttaching = TRUE;
+	rData.dwAttachingModelIndex = 0;
+	rData.strAttachingBoneName = "Bip01 Head";
+	rData.pObjectData = m_AttachingObjectDataPool.Alloc();
+	rData.pObjectData->strFileName = "";
+
+	return m_AttachingDataVector.size() - 1;
+}
+
+DWORD CObjectData::CreateAttachingWingData()
+{
+	NRaceData::TAttachingData AttachingData;
+	m_AttachingDataVector.push_back (AttachingData);
+
+	NRaceData::TAttachingData & rData = m_AttachingDataVector[m_AttachingDataVector.size() - 1];
+	rData.dwType = NRaceData::ATTACHING_DATA_TYPE_WING;
+	rData.isAttaching = FALSE;
+	rData.dwAttachingModelIndex = 0;
+	rData.strAttachingBoneName.clear();
 	rData.pObjectData = m_AttachingObjectDataPool.Alloc();
 	rData.pObjectData->strFileName = "";
 

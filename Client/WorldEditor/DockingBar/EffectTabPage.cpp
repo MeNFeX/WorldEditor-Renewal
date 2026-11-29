@@ -31,6 +31,7 @@ CEffectTabPage::CEffectTabPage (CWnd* pParent /*=NULL*/)
 	m_bUsingSceneObject = FALSE;
 	m_bShowCursor = TRUE;
 	m_bShowCharacter = TRUE;
+	m_bShowWeapon = TRUE;
 	m_bShowBoundingSphere = TRUE;
 	//}}AFX_DATA_INIT
 }
@@ -44,6 +45,7 @@ void CEffectTabPage::DoDataExchange (CDataExchange* pDX)
 	DDX_Check (pDX, IDC_EFFECT_USING_SCENEOBJECT, m_bUsingSceneObject);
 	DDX_Check (pDX, IDC_EFFECT_SHOW_CURSOR, m_bShowCursor);
 	DDX_Check (pDX, IDC_EFFECT_SHOW_CHARACTER, m_bShowCharacter);
+	DDX_Check (pDX, IDC_EFFECT_SHOW_WEAPON, m_bShowWeapon);
 	DDX_Check (pDX, IDC_EFFECT_SHOW_BOUDNING_SPHERE, m_bShowBoundingSphere);
 	//}}AFX_DATA_MAP
 }
@@ -65,6 +67,7 @@ BEGIN_MESSAGE_MAP (CEffectTabPage, CPageCtrl)
 	ON_BN_CLICKED (IDC_EFFECT_MERGE_SCRIPT, OnEffectMergeScript)
 	ON_BN_CLICKED (IDC_EFFECT_SHOW_CURSOR, OnEffectShowCursor)
 	ON_BN_CLICKED (IDC_EFFECT_SHOW_CHARACTER, OnEffectShowCharacter)
+	ON_BN_CLICKED (IDC_EFFECT_SHOW_WEAPON, OnEffectShowWeapon)
 	ON_BN_CLICKED (IDC_EFFECT_SHOW_BOUDNING_SPHERE, OnEffectShowBoundingSphere)
 	ON_BN_CLICKED (IDC_EFFECT_SHOW, OnShow)
 	ON_BN_CLICKED (IDC_EFFECT_HIDE, OnHide)
@@ -72,6 +75,7 @@ BEGIN_MESSAGE_MAP (CEffectTabPage, CPageCtrl)
 	ON_BN_CLICKED (IDC_EFFECT_HIDE_ALL, OnHideAll)
 	ON_BN_CLICKED (IDC_EFFECT_SAVE_AS_SCRIPT, OnSaveAsScript)
 	ON_BN_CLICKED (IDC_EFFECT_TAB_BOUNDING_SPHERE, OnOpenBoundSphereDialog)
+	ON_BN_CLICKED (IDC_EFFECT_TAB_ENVIRONMENT, OnLoadEnvironment)
 	ON_BN_CLICKED (IDC_EFFECT_MOVE_UP, OnEffectMoveUp)
 	ON_BN_CLICKED (IDC_EFFECT_MOVE_DOWN, OnEffectMoveDown)
 	//}}AFX_MSG_MAP
@@ -370,6 +374,9 @@ void CEffectTabPage::OnCreateLight()
 
 void CEffectTabPage::OnTimeBarEnable()
 {
+	if (m_ctrlEffectList.GetCount() > 0 && m_ctrlEffectList.GetCurSel() < 0)
+		m_ctrlEffectList.SetCurSel (0);
+
 	OnChangeEffectList();
 }
 
@@ -548,6 +555,25 @@ void CEffectTabPage::OnEffectShowCharacter()
 	((CWorldEditorApp*)AfxGetApp())->GetSceneEffect()->SetCharacterVisibility (m_bShowCharacter);
 }
 
+void CEffectTabPage::OnEffectShowWeapon()
+{
+	UpdateData();
+	((CWorldEditorApp*)AfxGetApp())->GetSceneEffect()->SetWeaponVisibility (m_bShowWeapon);
+}
+
+void CEffectTabPage::LoadDroppedWeapon (const char * c_szFileName)
+{
+	CWorldEditorApp * pApplication = (CWorldEditorApp*)AfxGetApp();
+	if (!pApplication || !pApplication->GetSceneEffect())
+		return;
+	if (!pApplication->GetSceneEffect()->LoadWeaponModel (c_szFileName))
+		return;
+
+	m_bShowWeapon = TRUE;
+	CheckDlgButton (IDC_EFFECT_SHOW_WEAPON, BST_CHECKED);
+	pApplication->GetSceneEffect()->SetWeaponVisibility (TRUE);
+}
+
 void CEffectTabPage::OnEffectShowBoundingSphere()
 {
 	UpdateData();
@@ -612,6 +638,7 @@ void CEffectTabPage::OnLoadEnvironment()
 		CMapManagerAccessor * pMapManagerAccessor = pApplication->GetMapManagerAccessor();
 
 		pMapManagerAccessor->LoadEnvironmentScript (FileOpener.GetPathName());
+		pMapManagerAccessor->RefreshEnvironmentData();
 	}
 }
 

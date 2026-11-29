@@ -24,6 +24,13 @@ void CGrannyModelInstance::SetSpecularInfo(const char* c_szMtrlName, BOOL bEnabl
 	m_kMtrlPal.SetSpecularInfo(c_szMtrlName, bEnable, fPower);
 }
 
+void CGrannyModelInstance::SetBaseSpecular(BOOL bEnable, float fPower, BYTE bSphereMapIndex)
+{
+	m_material_data.isSpecularEnable = bEnable;
+	m_material_data.fSpecularPower = fPower;
+	m_material_data.bSphereMapIndex = bSphereMapIndex;
+}
+
 void CGrannyModelInstance::SetLocalTime(float fLocalTime)
 {
 	m_fLocalTime = fLocalTime;
@@ -90,6 +97,10 @@ void CGrannyModelInstance::__Initialize()
 	m_pModel = nullptr;
 	mc_pParentInstance = nullptr;
 	m_iParentBoneIndex = 0;
+	m_bHoldRoot = FALSE;
+	m_fPoseScaleX = 1.0f;
+	m_fPoseScaleY = 1.0f;
+	m_fPoseScaleZ = 1.0f;
 
 	m_pgrnModelInstance = nullptr;
 

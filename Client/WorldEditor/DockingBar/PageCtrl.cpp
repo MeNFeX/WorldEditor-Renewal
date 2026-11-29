@@ -55,8 +55,10 @@ END_MESSAGE_MAP()
 
 void CPageCtrl::CalcLayout()
 {
-	CRect drc, prc;
+	CRect drc, prc, wrc;
 	GetClientRect (&drc);
+	GetWindowRect (&wrc);
+	GetParent()->ScreenToClient (&wrc);
 	GetParent()->GetClientRect (&prc);
 
 	if (prc.Width() >= drc.Width())
@@ -65,6 +67,8 @@ void CPageCtrl::CalcLayout()
 		CRect rc = drc;
 		rc.left += gap;
 		rc.right += gap;
+		rc.top += wrc.top;
+		rc.bottom += wrc.top;
 		MoveWindow (&rc);
 	}
 

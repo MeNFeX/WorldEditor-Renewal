@@ -274,6 +274,7 @@ void CModelInstanceAccessor::ClearMotion()
 CModelInstanceAccessor::CModelInstanceAccessor()
 {
 	m_boneCount = 0;
+	m_fLocalTime = 0.0f;
 	m_pgrnLocalPose = NULL;
 	m_pgrnCtrl = NULL;
 

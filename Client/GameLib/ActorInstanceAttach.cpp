@@ -408,6 +408,8 @@ void CActorInstance::RefreshActorInstance()
 				break;
 
 			case NRaceData::ATTACHING_DATA_TYPE_OBJECT:
+			case NRaceData::ATTACHING_DATA_TYPE_HAIR:
+			case NRaceData::ATTACHING_DATA_TYPE_WING:
 				break;
 
 			default:
@@ -488,6 +490,8 @@ void CActorInstance::RefreshActorInstance()
 					break;
 
 				case NRaceData::ATTACHING_DATA_TYPE_OBJECT:
+				case NRaceData::ATTACHING_DATA_TYPE_HAIR:
+				case NRaceData::ATTACHING_DATA_TYPE_WING:
 					break;
 
 				default:

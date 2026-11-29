@@ -33,6 +33,8 @@ class CEffectTabPage : public CPageCtrl
 		void UpdateUIWithNewItem();
 		void UpdateUI();
 
+		void LoadDroppedWeapon (const char * c_szFileName);
+
 		BOOL IsOpenTimeBar();
 		BOOL IsOpenBoundingSphereDialog();
 
@@ -43,6 +45,7 @@ class CEffectTabPage : public CPageCtrl
 		BOOL	m_bUsingSceneObject;
 		BOOL	m_bShowCursor;
 		BOOL	m_bShowCharacter;
+		BOOL	m_bShowWeapon;
 		BOOL	m_bShowBoundingSphere;
 		//}}AFX_DATA
 
@@ -78,6 +81,7 @@ class CEffectTabPage : public CPageCtrl
 		afx_msg void OnEffectUsingSceneobject();
 		afx_msg void OnEffectShowCursor();
 		afx_msg void OnEffectShowCharacter();
+		afx_msg void OnEffectShowWeapon();
 		afx_msg void OnEffectShowBoundingSphere();
 		afx_msg void OnShow();
 		afx_msg void OnHide();

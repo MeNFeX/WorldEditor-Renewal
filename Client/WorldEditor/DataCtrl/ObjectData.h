@@ -170,6 +170,8 @@ class CObjectData
 		DWORD CreateAttachingCollisionData();
 		DWORD CreateAttachingEffectData();
 		DWORD CreateAttachingObjectData();
+		DWORD CreateAttachingHairData();
+		DWORD CreateAttachingWingData();
 		void DeleteOneAttachingData (DWORD dwIndex);
 		void DeleteAllAttachingData();
 

@@ -317,6 +317,27 @@ void CMapFilePage::HandleFolderDrop (HDROP hDrop)
 {
 	const UINT nCount = DragQueryFileA (hDrop, 0xFFFFFFFF, nullptr, 0);
 	char szPath[MAX_PATH];
+
+	for (UINT i = 0; i < nCount; ++i)
+	{
+		if (DragQueryFileA (hDrop, i, szPath, MAX_PATH) == 0)
+			continue;
+
+		const char * pszDot = strrchr (szPath, '.');
+		if (!pszDot || _stricmp (pszDot, ".gr2") != 0)
+			continue;
+
+		const DWORD dwModelAttr = GetFileAttributesA (szPath);
+		if (dwModelAttr == INVALID_FILE_ATTRIBUTES || (dwModelAttr & FILE_ATTRIBUTE_DIRECTORY))
+			continue;
+
+		DragFinish (hDrop);
+		CMainFrame * pFrame = (CMainFrame*) AfxGetMainWnd();
+		if (pFrame)
+			pFrame->QueueDroppedGranny (szPath);
+		return;
+	}
+
 	bool bLoaded = false;
 	bool bTried = false;
 	bool bSawFolder = false;

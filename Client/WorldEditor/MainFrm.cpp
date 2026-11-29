@@ -26,6 +26,8 @@ int iStartUpPage = ID_VIEW_MAP;
 
 IMPLEMENT_DYNCREATE (CMainFrame, CFrameWnd)
 
+static const UINT WM_LOAD_DROPPED_GR2 = WM_APP + 41;
+
 BEGIN_MESSAGE_MAP (CMainFrame, CFrameWnd)
 	//{{AFX_MSG_MAP(CMainFrame)
 	ON_WM_CREATE()
@@ -40,6 +42,7 @@ BEGIN_MESSAGE_MAP (CMainFrame, CFrameWnd)
 	ON_COMMAND_RANGE (ID_INTERFACE_SIZE_DEFAULT, ID_INTERFACE_SIZE_12, OnInterfaceFontSize)
 	ON_UPDATE_COMMAND_UI_RANGE (ID_INTERFACE_SIZE_DEFAULT, ID_INTERFACE_SIZE_12, OnUpdateInterfaceFontSize)
 	//}}AFX_MSG_MAP
+	ON_MESSAGE (WM_LOAD_DROPPED_GR2, OnLoadDroppedGrannyMsg)
 END_MESSAGE_MAP()
 
 static UINT auiStatusIndicators[] =
@@ -153,6 +156,47 @@ void CMainFrame::OnUpdateInterfaceFontSize (CCmdUI * pCmdUI)
 void CMainFrame::PlayEffect()
 {
 	m_wndEffectCtrlBar.m_pdlgTimeBar->Play();
+}
+
+void CMainFrame::ToggleObjectGuides()
+{
+	CWorldEditorDoc * pDocument = (CWorldEditorDoc *) GetActiveDocument();
+	if (!pDocument)
+		return;
+
+	CSceneObject * pScene = pDocument->GetSceneObject();
+	if (!pScene)
+		return;
+
+	pScene->ToggleGuides();
+	m_wndObjectCtrlBar.m_pageModel.SetGuideChecked (pScene->IsShowGuides());
+}
+
+bool CMainFrame::IsViewportColorOpen() const
+{
+	return m_wndObjectCtrlBar.m_pageModel.IsBackgroundPickerOpen();
+}
+
+static bool IsForegroundTool (const CWnd * pTool, HWND hFore)
+{
+	if (!pTool || !hFore)
+		return false;
+
+	const HWND hTool = pTool->GetSafeHwnd();
+	if (!hTool || !::IsWindowVisible (hTool))
+		return false;
+
+	if (hFore == hTool || ::IsChild (hTool, hFore))
+		return true;
+
+	return ::GetAncestor (hFore, GA_ROOTOWNER) == hTool;
+}
+
+bool CMainFrame::IsEffectToolForeground() const
+{
+	const HWND hFore = ::GetForegroundWindow();
+	return IsForegroundTool (m_wndEffectCtrlBar.m_pdlgTimeBar, hFore)
+		|| IsForegroundTool (m_wndEffectCtrlBar.m_pdlgBoundingSphere, hFore);
 }
 
 BOOL CMainFrame::PreCreateWindow (CREATESTRUCT& cs)
@@ -601,6 +645,62 @@ void CMainFrame::UpdateFlyControlBar()
 void CMainFrame::AcceptMapFolderDrop (HDROP hDrop)
 {
 	m_wndMapCtrlBar.m_pageFile.HandleFolderDrop (hDrop);
+}
+
+void CMainFrame::QueueDroppedGranny (const char * c_szPath)
+{
+	if (!c_szPath || !c_szPath[0])
+		return;
+
+	char * pszCopy = _strdup (c_szPath);
+	if (!pszCopy)
+		return;
+
+	if (!PostMessage (WM_LOAD_DROPPED_GR2, 0, (LPARAM) pszCopy))
+		free (pszCopy);
+}
+
+LRESULT CMainFrame::OnLoadDroppedGrannyMsg (WPARAM, LPARAM lParam)
+{
+	char * pszPath = (char *) lParam;
+	if (!pszPath)
+		return 0;
+
+	const CString strPrevStatus = m_strSaveStatus;
+	SetCursor (LoadCursor (NULL, IDC_WAIT));
+	SetAutoSaveStatus ("Loading model...");
+	LoadDroppedGranny (pszPath);
+	free (pszPath);
+
+	m_strSaveStatus = strPrevStatus;
+	if (m_wndStatusBar.GetSafeHwnd())
+		m_wndStatusBar.SetPaneText (2, m_strSaveStatus, TRUE);
+	SetCursor (LoadCursor (NULL, IDC_ARROW));
+	return 0;
+}
+
+void CMainFrame::LoadDroppedGranny (const char * c_szPath)
+{
+	CWorldEditorDoc * pDocument = (CWorldEditorDoc*) GetActiveDocument();
+	if (!pDocument || !c_szPath || !c_szPath[0])
+		return;
+
+	if (pDocument->GetActiveMode() == ID_VIEW_EFFECT)
+	{
+		m_wndEffectCtrlBar.m_pageTab.LoadDroppedWeapon (c_szPath);
+		return;
+	}
+
+	if (pDocument->GetActiveMode() != ID_VIEW_OBJECT || !m_wndObjectCtrlBar.IsWindowVisible())
+	{
+		pDocument->SetActiveMode (ID_VIEW_OBJECT);
+		ShowControlBar (&m_wndObjectCtrlBar, TRUE, FALSE);
+		ShowControlBar (&m_wndMapCtrlBar, FALSE, FALSE);
+		ShowControlBar (&m_wndEffectCtrlBar, FALSE, FALSE);
+		ShowControlBar (&m_wndFlyCtrlBar, FALSE, FALSE);
+	}
+
+	m_wndObjectCtrlBar.m_pageModel.LoadModelFile (c_szPath);
 }
 
 void CMainFrame::RunLoadMapEvent()

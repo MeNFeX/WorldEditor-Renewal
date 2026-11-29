@@ -25,6 +25,21 @@ class CSceneObject : public CSceneBase
 		void SetLocalTime (float fTime);
 		void SetLocalPercentTime (float fPercentage);
 		void Refresh();
+		void SetModelSpecular (BOOL bEnable, int iPower);
+		void SetPlayGr2Animation (BOOL bPlay);
+		void SetSashScale (int iRace, int iX, int iY, int iZ);
+		void SetSashScaleRace (int iRace);
+		int GetSashScaleRace() const;
+		void GetSashScale (int iRace, int * piX, int * piY, int * piZ) const;
+		void ApplyModelSpecular();
+		void SetColorGrade (float fBrightness, float fSaturation, float fContrast, float fHue, float fVibrance, float fSharpness);
+
+		void SetShowGuides (BOOL bShow);
+		void ToggleGuides();
+		BOOL IsShowGuides() const;
+		void SetBackgroundColor (float fRed, float fGreen, float fBlue);
+		void ResetBackgroundColor();
+		COLORREF GetBackgroundColor() const;
 		void BuildAttachingData();
 		void RefreshAttachingData();
 		void FitCamera();
@@ -55,6 +70,8 @@ class CSceneObject : public CSceneBase
 		void BuildTimeHitPosition (NRaceData::TMotionAttackData * pMotionAttackData);
 
 		void UpdateActorInstanceMotion();
+
+		bool SaveTransparentScreenshot (const char* c_szFileName, int iCropLeft, int iCropTop, int iCropRight, int iCropBottom);
 
 		BOOL SaveAttrFile (const char* c_szFileName);
 
@@ -155,6 +172,24 @@ class CSceneObject : public CSceneBase
 
 		BOOL m_isShowingMainCharacter;
 		BOOL m_isShowingCollisionData;
+		BOOL m_bModelSpecular;
+		BOOL m_bPlayGr2Animation;
+		int m_iSashScaleRace;
+		int m_aiSashScale[9][3];
+		int m_iModelSpecularPower;
+		float m_fColorBrightness;
+		float m_fColorSaturation;
+		float m_fColorContrast;
+		float m_fColorHue;
+		float m_fColorVibrance;
+		float m_fColorSharpness;
+		BOOL m_bShowGuides;
+
+		bool HasColorGrade() const;
+		void RenderModelsAndEffects();
+		void RenderUngradedOverlays();
+		void WriteCoverageAlpha (UINT uWidth, UINT uHeight);
+		bool PresentColorGrade (UINT uWidth, UINT uHeight);
 
 		// flying
 		D3DXVECTOR3 m_v3Target;

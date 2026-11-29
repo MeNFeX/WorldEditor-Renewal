@@ -1,6 +1,7 @@
 #pragma once
 
 #include "PickingArrow.h"
+#include "../../EterGrnLib/ThingInstance.h"
 #include "../Dialog/EffectTranslationDialog.h"
 
 class CSceneEffect : public CSceneBase
@@ -49,6 +50,8 @@ class CSceneEffect : public CSceneBase
 
 		void SetCursorVisibility (BOOL bShow);
 		void SetCharacterVisibility (BOOL bShow);
+		void SetWeaponVisibility (BOOL bShow);
+		bool LoadWeaponModel (const char * c_szFileName);
 		void SetBoundingSphereVisibility (BOOL bShow);
 
 		void RefreshTranslationDialog();
@@ -101,6 +104,9 @@ class CSceneEffect : public CSceneBase
 		BOOL m_bUsingSceneObject;
 		BOOL m_bShowCursor;
 		BOOL m_bShowCharacter;
+		BOOL m_bShowWeapon;
+		BOOL m_bWeaponLoaded;
+		CGraphicThingInstance m_WeaponInstance;
 		BOOL m_bShowBoundingSphere;
 
 		///////////////////////////////////////////////////////////////////////////

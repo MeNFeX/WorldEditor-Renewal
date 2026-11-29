@@ -326,6 +326,7 @@ void CMapManagerAccessor::SetBrushStrength (unsigned char ucBrushStrength)
 		ucBrushStrength = m_byMAXBrushStrength;
 	}
 	m_byBrushStrength = ucBrushStrength;
+	CTerrainAccessor::SetFallenLeafStrength (m_byBrushStrength);
 }
 
 void CMapManagerAccessor::SetBrushWaterHeight (long lBrushWaterHeight)
@@ -448,11 +449,15 @@ void CMapManagerAccessor::SetAllWaterHeight (long lHeight)
 
 void CMapManagerAccessor::EditingStart()
 {
+	CTerrainAccessor::EndHeightStamp();
+	CTerrainAccessor::EndFallenLeafStroke();
 	m_bEditingInProgress = true;
 }
 
 void CMapManagerAccessor::EditingEnd()
 {
+	CTerrainAccessor::EndHeightStamp();
+	CTerrainAccessor::EndFallenLeafStroke();
 	m_bEditingInProgress = false;
 }
 

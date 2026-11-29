@@ -299,6 +299,8 @@ void NRaceData::SaveAttachingData(FILE * File, int iTabCount, const TAttachingDa
 				NRaceData::SaveEffectData(File, iTabCount+1, *c_rAttachingData.pEffectData);
 				break;
 			case NRaceData::ATTACHING_DATA_TYPE_OBJECT:
+			case NRaceData::ATTACHING_DATA_TYPE_HAIR:
+			case NRaceData::ATTACHING_DATA_TYPE_WING:
 				NRaceData::SaveObjectData(File, iTabCount+1, *c_rAttachingData.pObjectData);
 				break;
 		}
@@ -348,6 +350,8 @@ BOOL NRaceData::LoadAttachingData(CTextFileLoader & rTextFileLoader, TAttachingD
 					return false;
 				break;
 			case NRaceData::ATTACHING_DATA_TYPE_OBJECT:
+			case NRaceData::ATTACHING_DATA_TYPE_HAIR:
+			case NRaceData::ATTACHING_DATA_TYPE_WING:
 				rAttachingData.pObjectData = g_ObjectDataPool.Alloc();
 				if (!NRaceData::LoadObjectData(rTextFileLoader, rAttachingData.pObjectData))
 					return false;

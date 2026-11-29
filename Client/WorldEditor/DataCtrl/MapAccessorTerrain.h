@@ -22,7 +22,15 @@ class CTerrainAccessor : public CTerrain
 			BRUSH_TYPE_PLATEAU		= 1 << 2,
 			BRUSH_TYPE_NOISE		= 1 << 3,
 			BRUSH_TYPE_SMOOTH		= 1 << 4,
-			BRUSH_TYPE_MAX			= 5,
+			BRUSH_TYPE_LEVEL		= 1 << 5,
+			BRUSH_TYPE_TERRACE		= 1 << 6,
+			BRUSH_TYPE_FILL			= 1 << 7,
+			BRUSH_TYPE_CUT			= 1 << 8,
+			BRUSH_TYPE_AVERAGE		= 1 << 9,
+			BRUSH_TYPE_CLIFF		= 1 << 10,
+			BRUSH_TYPE_ERODE		= 1 << 11,
+			BRUSH_TYPE_HILLS		= 1 << 12,
+			BRUSH_TYPE_MAX			= 13,
 		};
 
 	public:
@@ -31,6 +39,10 @@ class CTerrainAccessor : public CTerrain
 
 		static void SetGaussianCubic (bool bOn);
 		static bool IsGaussianCubic();
+		static void EndHeightStamp();
+		static void SetFallenLeaves (bool bOn);
+		static void SetFallenLeafStrength (BYTE byStrength);
+		static void EndFallenLeafStroke();
 
 		virtual void	Clear();
 
@@ -118,6 +130,14 @@ class CTerrainAccessor : public CTerrain
 		void FlatTerrain (DWORD dwBrushShape, long x, long y, BYTE byBrushSize, BYTE byBrushStrength);
 		void NoiseTerrain (DWORD dwBrushShape, long x, long y, BYTE byBrushSize, BYTE byBrushStrength);
 		void SmoothTerrain (DWORD dwBrushShape, long x, long y, BYTE byBrushSize, BYTE byBrushStrength);
+		void LevelTerrain (DWORD dwBrushShape, long x, long y, BYTE byBrushSize, BYTE byBrushStrength);
+		void TerraceTerrain (DWORD dwBrushShape, long x, long y, BYTE byBrushSize, BYTE byBrushStrength);
+		void FillTerrain (DWORD dwBrushShape, long x, long y, BYTE byBrushSize, BYTE byBrushStrength);
+		void CutTerrain (DWORD dwBrushShape, long x, long y, BYTE byBrushSize, BYTE byBrushStrength);
+		void AverageTerrain (DWORD dwBrushShape, long x, long y, BYTE byBrushSize, BYTE byBrushStrength);
+		void CliffTerrain (DWORD dwBrushShape, long x, long y, BYTE byBrushSize, BYTE byBrushStrength);
+		void ErodeTerrain (DWORD dwBrushShape, long x, long y, BYTE byBrushSize, BYTE byBrushStrength);
+		void HillsTerrain (DWORD dwBrushShape, long x, long y, BYTE byBrushSize, BYTE byBrushStrength);
 
 		// AttrMap °»½Å
 		//		void UpdateAttrMapFromHeightMap(long lx, long ly);
@@ -126,6 +146,14 @@ class CTerrainAccessor : public CTerrain
 		void RecalculateWaterMap();
 
 		void RecalculateTile (long lX, long lY, BYTE byNewTileNum);
+		void DrawFallenLeafBrush (DWORD dwBrushShape,
+								  const std::vector<BYTE>& rVectorTextureNum,
+								  long lCellX,
+								  long lCellY,
+								  BYTE bySubCellX,
+								  BYTE bySubCellY,
+								  BYTE byBrushSize,
+								  bool bDrawOnlyOnBlankTile);
 
 	protected:
 		TTerrainSplatPatch	m_RAWAttrSplatPatch;

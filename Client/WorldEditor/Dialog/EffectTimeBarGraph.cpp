@@ -157,9 +157,16 @@ void CEffectTimeBarGraph::OnTimer (UINT_PTR nIDEvent)
 		CRect rc;
 		GetClientRect (&rc);
 
+		if (rc.Width() > 1 && rc.Height() > 1 &&
+			(rc.Width() != m_pGraphCtrl->GetWidth() || rc.Height() != m_pGraphCtrl->GetHeight()))
+		{
+			m_pGraphCtrl->SetSize (rc.Width(), rc.Height());
+		}
+
 		m_pGraphCtrl->Update();
 
 		m_pGraphCtrl->GraphBegin();
+		m_pGraphCtrl->RenderLifeBand (pEffectAccessor->GetLifeTime());
 		m_pGraphCtrl->Render();
 		for (DWORD i = 0; i < pSceneEffect->GetStartTimeCount(); ++i)
 		{

@@ -17,6 +17,7 @@
 #include "../GameLib/MapOutdoor.h"
 #include "../SpeedTreeLib/SpeedTreeWrapper.h"
 #include "DataCtrl/ShadowRenderHelper.h"
+#include "../EterGrnLib/Material.h"
 
 #pragma comment(lib, "dbghelp.lib")
 #pragma comment(linker, "/NODEFAULTLIB:libci.lib")
@@ -309,6 +310,8 @@ BOOL CWorldEditorApp::InitInstance()
 	CNonPlayerCharacterInfo::Instance().LoadNPCGroupData ("group.txt");
 
 	m_GraphicDevice.Create (m_pMainWnd->GetSafeHwnd(), 1024, 768);
+	CGrannyMaterial::CreateSphereMap (0, "d:/ymir work/special/spheremap.jpg");
+	CGrannyMaterial::CreateSphereMap (1, "d:/ymir work/special/spheremap01.jpg");
 	CreateUtilData();
 
 	g_PopupHwnd = m_pMainWnd->GetSafeHwnd();
@@ -357,6 +360,7 @@ BOOL CWorldEditorApp::InitInstance()
 int CWorldEditorApp::ExitInstance()
 {
 	DestroyUtilData();
+	CGrannyMaterial::DestroySphereMap();
 	m_GraphicDevice.Destroy();
 	m_SoundManager.Destroy();
 	m_EffectManager.Destroy();
@@ -525,9 +529,14 @@ CSceneFly* CWorldEditorApp::GetSceneFly()
 BOOL CWorldEditorApp::OnIdle (LONG lCount)
 {
 	CMainFrame * pFrame = (CMainFrame*)AfxGetMainWnd();
-	CWorldEditorView * pView = (CWorldEditorView*)pFrame->GetActiveView();
+	CWorldEditorView * pView = pFrame ? (CWorldEditorView*)pFrame->GetActiveView() : NULL;
+	const HWND hFrame = pFrame ? pFrame->GetSafeHwnd() : NULL;
+	const HWND hFore = ::GetForegroundWindow();
+	const bool bPalette = pFrame && pFrame->IsViewportColorOpen();
+	const bool bEffectTool = pFrame && pFrame->IsEffectToolForeground();
+	const bool bDraw = hFrame && hFore && (hFore == hFrame || bEffectTool || (bPalette && ::GetAncestor (hFore, GA_ROOTOWNER) == hFrame));
 
-	if (pFrame && pView && ::GetForegroundWindow() == pFrame->GetSafeHwnd())
+	if (pView && bDraw)
 	{
 		pView->Process();
 		CWinApp::OnIdle(lCount);

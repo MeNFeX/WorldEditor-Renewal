@@ -132,6 +132,107 @@ void CGrannyModelInstance::UpdateSkeleton(const D3DXMATRIX * c_pWorldMatrix, flo
 	UpdateWorldMatrices(c_pWorldMatrix);
 }
 
+
+static void HoldRootOnRestPose(granny_world_pose* pPose, const granny_skeleton* pSkeleton, const float* pAttachBoneMatrix)
+{
+	if (!pPose || !pSkeleton || pSkeleton->BoneCount <= 0)
+		return;
+
+	D3DXMATRIX kRestLocal;
+	GrannyBuildCompositeTransform4x4(&pSkeleton->Bones[0].LocalTransform, reinterpret_cast<float*>(&kRestLocal));
+
+	D3DXMATRIX kDesired = kRestLocal;
+	if (pAttachBoneMatrix)
+	{
+		D3DXMATRIX kParent;
+		memcpy(&kParent, pAttachBoneMatrix, sizeof(D3DXMATRIX));
+		D3DXMatrixMultiply(&kDesired, &kRestLocal, &kParent);
+	}
+
+	float* pRoot = GrannyGetWorldPose4x4(pPose, 0);
+	if (!pRoot)
+		return;
+
+	D3DXMATRIX kCurrent;
+	memcpy(&kCurrent, pRoot, sizeof(D3DXMATRIX));
+
+	// One bone is the whole wing, so its rotation is the flap. Keep that and
+	// only put the pivot back on the spine. Extra bones stay on the rest root,
+	// and their own motion still plays around that attachment.
+	D3DXMATRIX kPinned = kDesired;
+	if (pSkeleton->BoneCount == 1)
+	{
+		kPinned = kCurrent;
+		kPinned._41 = kDesired._41;
+		kPinned._42 = kDesired._42;
+		kPinned._43 = kDesired._43;
+	}
+
+	D3DXMATRIX kInverse;
+	if (!D3DXMatrixInverse(&kInverse, nullptr, &kCurrent))
+		return;
+
+	D3DXMATRIX kDelta;
+	D3DXMatrixMultiply(&kDelta, &kInverse, &kPinned);
+
+	const int nBoneCount = pSkeleton->BoneCount;
+	for (int iBone = 0; iBone < nBoneCount; ++iBone)
+	{
+		float* pBone = GrannyGetWorldPose4x4(pPose, iBone);
+		if (!pBone)
+			continue;
+
+		D3DXMATRIX kBone;
+		memcpy(&kBone, pBone, sizeof(D3DXMATRIX));
+		D3DXMATRIX kMoved;
+		D3DXMatrixMultiply(&kMoved, &kBone, &kDelta);
+		memcpy(pBone, &kMoved, sizeof(D3DXMATRIX));
+	}
+
+	GrannyBuildWorldPoseComposites(pSkeleton, 0, nBoneCount, pPose);
+}
+
+
+static void ScalePoseAround(granny_world_pose* pPose, const granny_skeleton* pSkeleton, const float* pAttachBoneMatrix, float fScaleX, float fScaleY, float fScaleZ)
+{
+	if (!pPose || !pSkeleton || pSkeleton->BoneCount <= 0)
+		return;
+	if (fScaleX == 1.0f && fScaleY == 1.0f && fScaleZ == 1.0f)
+		return;
+
+	D3DXVECTOR3 vCenter(0.0f, 0.0f, 0.0f);
+	if (pAttachBoneMatrix)
+	{
+		D3DXMATRIX kParent;
+		memcpy(&kParent, pAttachBoneMatrix, sizeof(D3DXMATRIX));
+		vCenter.x = kParent._41;
+		vCenter.y = kParent._42;
+		vCenter.z = kParent._43;
+	}
+
+	D3DXMATRIX kScale;
+	D3DXMatrixScaling(&kScale, fScaleX, fScaleY, fScaleZ);
+
+	const int nBoneCount = pSkeleton->BoneCount;
+	for (int iBone = 0; iBone < nBoneCount; ++iBone)
+	{
+		float* pBone = GrannyGetWorldPose4x4(pPose, iBone);
+		if (!pBone)
+			continue;
+
+		D3DXMATRIX kBone;
+		memcpy(&kBone, pBone, sizeof(D3DXMATRIX));
+		D3DXMATRIX kMoved;
+		D3DXMatrixMultiply(&kMoved, &kBone, &kScale);
+		kMoved._41 += vCenter.x * (1.0f - fScaleX);
+		kMoved._42 += vCenter.y * (1.0f - fScaleY);
+		kMoved._43 += vCenter.z * (1.0f - fScaleZ);
+		memcpy(pBone, &kMoved, sizeof(D3DXMATRIX));
+	}
+
+	GrannyBuildWorldPoseComposites(pSkeleton, 0, nBoneCount, pPose);
+}
+
 void CGrannyModelInstance::UpdateWorldPose() const
 {
 	// WEP	= m_iParentBoneIndex != 0 -> UpdateWorldPose(O)
@@ -150,6 +251,10 @@ void CGrannyModelInstance::UpdateWorldPose() const
 	const float * pAttachBoneMatrix = (mc_pParentInstance) ? mc_pParentInstance->GetBoneMatrixPointer(m_iParentBoneIndex) : nullptr;
 
 	GrannySampleModelAnimationsAccelerated(m_pgrnModelInstance, pgrnSkeleton->BoneCount, pAttachBoneMatrix, pgrnLocalPose, __GetWorldPosePtr());
+	if (m_pgrnCtrl && (m_bHoldRoot || mc_pParentInstance))
+		HoldRootOnRestPose(__GetWorldPosePtr(), pgrnSkeleton, pAttachBoneMatrix);
+	if (m_fPoseScaleX != 1.0f || m_fPoseScaleY != 1.0f || m_fPoseScaleZ != 1.0f)
+		ScalePoseAround(__GetWorldPosePtr(), pgrnSkeleton, pAttachBoneMatrix, m_fPoseScaleX, m_fPoseScaleY, m_fPoseScaleZ);
 	GrannyFreeCompletedModelControls(m_pgrnModelInstance);
 }
 

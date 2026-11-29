@@ -12,6 +12,7 @@
 #include "DataCtrl/ShadowRenderHelper.h"
 #include "../EterLib/Camera.h"
 #include "../EterLib/EditorFrameLog.h"
+#include "../EterLib/ResourceManager.h"
 
 #ifdef _DEBUG
 	#define new DEBUG_NEW
@@ -53,8 +54,12 @@ END_MESSAGE_MAP()
 /////////////////////////////////////////////////////////////////////////////
 // CWorldEditorView construction/destruction
 
-CWorldEditorView::CWorldEditorView() : m_bInitialized (false), m_bRenderUI (false)
+CWorldEditorView::CWorldEditorView() : m_bInitialized (false), m_bRenderUI (false), m_bScreenshotPending (false), m_bScreenshotHover (false), m_bScreenshotSnip (false), m_bScreenshotDragging (false), m_bScreenshotCrop (false)
 {
+	m_kSnipAnchor.x = 0;
+	m_kSnipAnchor.y = 0;
+	SetRectEmpty (&m_kSnipRect);
+	SetRectEmpty (&m_kScreenshotCrop);
 	CCameraManager::Instance().AddCamera (EDITOR_LOCAL_CAMERA);
 	m_pDlgPerspective = NULL;
 
@@ -381,12 +386,28 @@ void CWorldEditorView::OnSize (UINT nType, int cx, int cy)
 // Keyboard
 void CWorldEditorView::OnKeyDown (UINT nChar, UINT nRepCnt, UINT nFlags)
 {
+	if (nChar == VK_ESCAPE && m_bScreenshotSnip)
+	{
+		CancelScreenshotSnip();
+		return;
+	}
+
 	switch (nChar)
 	{
 		case 0x47: // G
 		{
-			CDlgGoto DlgGoto;
-			DlgGoto.DoModal();
+			if ((nFlags & 0x4000) == 0)
+			{
+				CWorldEditorDoc * pDoc = GetDocument();
+				CMainFrame * pFrame = (CMainFrame *) AfxGetMainWnd();
+				if (pDoc && pFrame && pDoc->GetActiveMode() == ID_VIEW_OBJECT)
+					pFrame->ToggleObjectGuides();
+				else
+				{
+					CDlgGoto DlgGoto;
+					DlgGoto.DoModal();
+				}
+			}
 		}
 		break;
 
@@ -503,6 +524,20 @@ void CWorldEditorView::OnSysKeyUp (UINT nChar, UINT nRepCnt, UINT nFlags)
 // Movement
 void CWorldEditorView::OnMouseMove (UINT nFlags, CPoint point)
 {
+	if (m_bScreenshotSnip)
+	{
+		if (m_bScreenshotDragging)
+		{
+			m_kSnipRect.left = m_kSnipAnchor.x;
+			m_kSnipRect.top = m_kSnipAnchor.y;
+			m_kSnipRect.right = point.x;
+			m_kSnipRect.bottom = point.y;
+		}
+		SetCursor (LoadCursor (nullptr, IDC_CROSS));
+		return;
+	}
+
+	m_bScreenshotHover = HitScreenshotButton (point);
 	m_ViewportManager.MouseMove (point);
 
 	RunMouseMove (point.x, point.y);
@@ -536,6 +571,25 @@ void CWorldEditorView::OnMouseMove (UINT nFlags, CPoint point)
 // Left Button
 void CWorldEditorView::OnLButtonDown (UINT nFlags, CPoint point)
 {
+	if (m_bScreenshotSnip)
+	{
+		m_bScreenshotDragging = true;
+		m_kSnipAnchor.x = point.x;
+		m_kSnipAnchor.y = point.y;
+		m_kSnipRect.left = point.x;
+		m_kSnipRect.top = point.y;
+		m_kSnipRect.right = point.x;
+		m_kSnipRect.bottom = point.y;
+		SetCapture();
+		return;
+	}
+
+	if (HitScreenshotButton (point))
+	{
+		BeginScreenshotSnip();
+		return;
+	}
+
 	RunLButtonDown (nFlags, point);
 	m_ViewportManager.LeftButtonDown (point);
 	CView::OnLButtonDown (nFlags, point);
@@ -544,6 +598,47 @@ void CWorldEditorView::OnLButtonDown (UINT nFlags, CPoint point)
 }
 void CWorldEditorView::OnLButtonUp (UINT nFlags, CPoint point)
 {
+	if (m_bScreenshotSnip)
+	{
+		if (!m_bScreenshotDragging)
+			return;
+
+		m_bScreenshotDragging = false;
+		m_kSnipRect.right = point.x;
+		m_kSnipRect.bottom = point.y;
+		if (GetCapture() == this)
+			ReleaseCapture();
+
+		RECT kRect = m_kSnipRect;
+		if (kRect.left > kRect.right)
+		{
+			const LONG lSwap = kRect.left;
+			kRect.left = kRect.right;
+			kRect.right = lSwap;
+		}
+		if (kRect.top > kRect.bottom)
+		{
+			const LONG lSwap = kRect.top;
+			kRect.top = kRect.bottom;
+			kRect.bottom = lSwap;
+		}
+
+		CRect kClient;
+		GetClientRect (&kClient);
+		if (kRect.left < kClient.left)
+			kRect.left = kClient.left;
+		if (kRect.top < kClient.top)
+			kRect.top = kClient.top;
+		if (kRect.right > kClient.right)
+			kRect.right = kClient.right;
+		if (kRect.bottom > kClient.bottom)
+			kRect.bottom = kClient.bottom;
+
+		if (kRect.right - kRect.left >= 8 && kRect.bottom - kRect.top >= 8)
+			FinishScreenshotSnip (kRect);
+		return;
+	}
+
 	RunLButtonUp();
 	m_ViewportManager.LeftButtonUp (point);
 	CView::OnLButtonUp (nFlags, point);
@@ -554,6 +649,9 @@ void CWorldEditorView::OnLButtonUp (UINT nFlags, CPoint point)
 // Middle Button
 void CWorldEditorView::OnMButtonDown (UINT nFlags, CPoint point)
 {
+	if (m_bScreenshotSnip)
+		return;
+
 	m_ViewportManager.MiddleButtonDown (point);
 
 	if (m_ViewportManager.isTranslationMode())
@@ -577,6 +675,9 @@ void CWorldEditorView::OnMButtonUp (UINT nFlags, CPoint point)
 }
 BOOL CWorldEditorView::OnMouseWheel (UINT nFlags, short zDelta, CPoint pt)
 {
+	if (m_bScreenshotSnip)
+		return TRUE;
+
 	if (!RunMouseWheel (zDelta))
 	{
 		m_ViewportManager.MouseWheel (float (zDelta));
@@ -589,6 +690,12 @@ BOOL CWorldEditorView::OnMouseWheel (UINT nFlags, short zDelta, CPoint pt)
 // Right Button
 void CWorldEditorView::OnRButtonDown (UINT nFlags, CPoint point)
 {
+	if (m_bScreenshotSnip)
+	{
+		CancelScreenshotSnip();
+		return;
+	}
+
 	RunRButtonDown();
 	m_ViewportManager.RightButtonDown (point);
 	CView::OnRButtonDown (nFlags, point);
@@ -607,8 +714,20 @@ void CWorldEditorView::OnRButtonUp (UINT nFlags, CPoint point)
 
 BOOL CWorldEditorView::OnSetCursor (CWnd* pWnd, UINT nHitTest, UINT message)
 {
-	//	if (GetFocus() != pWnd)
-	//		pWnd->SetFocus();
+	if (m_bScreenshotSnip)
+	{
+		SetCursor (LoadCursor (nullptr, IDC_CROSS));
+		return TRUE;
+	}
+
+	CPoint kPoint;
+	GetCursorPos (&kPoint);
+	ScreenToClient (&kPoint);
+	if (HitScreenshotButton (kPoint))
+	{
+		SetCursor (LoadCursor (nullptr, IDC_HAND));
+		return TRUE;
+	}
 
 	return CView::OnSetCursor (pWnd, nHitTest, message);
 }
@@ -644,6 +763,300 @@ void CWorldEditorView::ResetDefaultPerspective()
 	pCamera->SetViewParams (v3Eye, v3Target, D3DXVECTOR3 (0.0f, 0.0f, 1.0f));
 }
 
+namespace
+{
+	struct SScreenshotButton
+	{
+		int x;
+		int y;
+		int w;
+		int h;
+		bool bTextReady;
+		CGraphicTextInstance kText;
+
+		SScreenshotButton()
+			: x (8)
+			, y (8)
+			, w (128)
+			, h (26)
+			, bTextReady (false)
+		{
+		}
+	};
+
+	SScreenshotButton & ScreenshotButton()
+	{
+		static SScreenshotButton s_kButton;
+		return s_kButton;
+	}
+
+	void EnsureScreenshotButtonText()
+	{
+		SScreenshotButton & kButton = ScreenshotButton();
+		if (kButton.bTextReady)
+			return;
+
+		const char szFont[] = { '\xb1', '\xbc', '\xb8', '\xb2', '\xc3', '\xbc', ':', '1', '5', '.', 'f', 'n', 't', 0 };
+		CResource * pResource = CResourceManager::Instance().GetTypeResourcePointer (szFont);
+		CGraphicText * pText = static_cast<CGraphicText*> (pResource);
+		if (!pText)
+			return;
+
+		kButton.kText.SetTextPointer (pText);
+		kButton.kText.SetValue ("Screenshot");
+		kButton.kText.SetColor (1.0f, 1.0f, 1.0f, 1.0f);
+		kButton.kText.Update();
+
+		int iWidth = 0;
+		int iHeight = 0;
+		kButton.kText.GetTextSize (&iWidth, &iHeight);
+		if (iWidth > 0)
+			kButton.w = iWidth + 22;
+		if (iHeight > 0)
+			kButton.h = iHeight + 10;
+		kButton.bTextReady = true;
+	}
+}
+
+bool CWorldEditorView::HitScreenshotButton (CPoint point)
+{
+	CWorldEditorDoc * pDoc = GetDocument();
+	if (!pDoc || pDoc->GetActiveMode() != ID_VIEW_OBJECT)
+		return false;
+
+	EnsureScreenshotButtonText();
+	const SScreenshotButton & kButton = ScreenshotButton();
+	return point.x >= kButton.x && point.y >= kButton.y && point.x < kButton.x + kButton.w && point.y < kButton.y + kButton.h;
+}
+
+void CWorldEditorView::DrawScreenshotButton()
+{
+	CWorldEditorDoc * pDoc = GetDocument();
+	if (!pDoc || pDoc->GetActiveMode() != ID_VIEW_OBJECT)
+		return;
+
+	EnsureScreenshotButtonText();
+	SScreenshotButton & kButton = ScreenshotButton();
+
+	D3DXMATRIX matIdentity;
+	D3DXMatrixIdentity (&matIdentity);
+	STATEMANAGER.SaveTransform (D3DTS_PROJECTION, &matIdentity);
+	STATEMANAGER.SaveTransform (D3DTS_VIEW, &matIdentity);
+	STATEMANAGER.SaveTransform (D3DTS_WORLD, &matIdentity);
+	STATEMANAGER.SaveRenderState (D3DRS_ALPHABLENDENABLE, TRUE);
+	STATEMANAGER.SetRenderState (D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
+	STATEMANAGER.SetRenderState (D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+	STATEMANAGER.SaveRenderState (D3DRS_ZENABLE, FALSE);
+
+	CRect kRect;
+	GetClientRect (&kRect);
+	m_Screen.SetOrtho2D ((float) kRect.Width(), (float) kRect.Height(), 400.0f);
+	if (m_bScreenshotHover)
+		m_Screen.SetDiffuseColor (0.28f, 0.28f, 0.28f, 0.94f);
+	else
+		m_Screen.SetDiffuseColor (0.12f, 0.12f, 0.12f, 0.92f);
+	m_Screen.RenderBar2d ((float) kButton.x, (float) kButton.y, (float) (kButton.x + kButton.w), (float) (kButton.y + kButton.h));
+
+	if (kButton.bTextReady)
+	{
+		int iWidth = 0;
+		int iHeight = 0;
+		kButton.kText.GetTextSize (&iWidth, &iHeight);
+		kButton.kText.SetPosition ((float) kButton.x + (kButton.w - iWidth) * 0.5f, (float) kButton.y + (kButton.h - iHeight) * 0.5f);
+		kButton.kText.Update();
+		kButton.kText.Render();
+	}
+
+	STATEMANAGER.RestoreRenderState (D3DRS_ZENABLE);
+	STATEMANAGER.RestoreRenderState (D3DRS_ALPHABLENDENABLE);
+	STATEMANAGER.RestoreTransform (D3DTS_WORLD);
+	STATEMANAGER.RestoreTransform (D3DTS_VIEW);
+	STATEMANAGER.RestoreTransform (D3DTS_PROJECTION);
+}
+
+
+void CWorldEditorView::BeginScreenshotSnip()
+{
+	CWorldEditorDoc * pDoc = GetDocument();
+	if (!pDoc || pDoc->GetActiveMode() != ID_VIEW_OBJECT || !pDoc->GetSceneObject()->isModelData())
+	{
+		LogBox ("Load a GR2 first.", "Screenshot");
+		return;
+	}
+
+	m_bScreenshotSnip = true;
+	m_bScreenshotDragging = false;
+	m_bScreenshotCrop = false;
+	SetRectEmpty (&m_kSnipRect);
+	SetFocus();
+}
+
+void CWorldEditorView::CancelScreenshotSnip()
+{
+	m_bScreenshotSnip = false;
+	m_bScreenshotDragging = false;
+	if (GetCapture() == this)
+		ReleaseCapture();
+}
+
+void CWorldEditorView::FinishScreenshotSnip (const RECT & kRect)
+{
+	m_bScreenshotSnip = false;
+	m_bScreenshotDragging = false;
+	if (GetCapture() == this)
+		ReleaseCapture();
+
+	m_kScreenshotCrop = kRect;
+	m_bScreenshotCrop = true;
+	RequestModelScreenshot();
+	if (!m_bScreenshotPending)
+		m_bScreenshotCrop = false;
+}
+
+void CWorldEditorView::DrawScreenshotSnip()
+{
+	if (!m_bScreenshotSnip)
+		return;
+
+	CWorldEditorDoc * pDoc = GetDocument();
+	if (!pDoc || pDoc->GetActiveMode() != ID_VIEW_OBJECT)
+		return;
+
+	CRect kClient;
+	GetClientRect (&kClient);
+	if (kClient.Width() < 1 || kClient.Height() < 1)
+		return;
+
+	D3DXMATRIX matIdentity;
+	D3DXMatrixIdentity (&matIdentity);
+	STATEMANAGER.SaveTransform (D3DTS_PROJECTION, &matIdentity);
+	STATEMANAGER.SaveTransform (D3DTS_VIEW, &matIdentity);
+	STATEMANAGER.SaveTransform (D3DTS_WORLD, &matIdentity);
+	STATEMANAGER.SaveRenderState (D3DRS_ALPHABLENDENABLE, TRUE);
+	STATEMANAGER.SetRenderState (D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
+	STATEMANAGER.SetRenderState (D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+	STATEMANAGER.SaveRenderState (D3DRS_ZENABLE, FALSE);
+
+	m_Screen.SetOrtho2D ((float) kClient.Width(), (float) kClient.Height(), 400.0f);
+	m_Screen.SetDiffuseColor (0.0f, 0.0f, 0.0f, 0.45f);
+
+	RECT kRect = m_kSnipRect;
+	if (kRect.left > kRect.right)
+	{
+		const LONG lSwap = kRect.left;
+		kRect.left = kRect.right;
+		kRect.right = lSwap;
+	}
+	if (kRect.top > kRect.bottom)
+	{
+		const LONG lSwap = kRect.top;
+		kRect.top = kRect.bottom;
+		kRect.bottom = lSwap;
+	}
+
+	const bool bBox = m_bScreenshotDragging && (kRect.right - kRect.left) >= 1 && (kRect.bottom - kRect.top) >= 1;
+	const float fWidth = (float) kClient.Width();
+	const float fHeight = (float) kClient.Height();
+	if (!bBox)
+		m_Screen.RenderBar2d (0.0f, 0.0f, fWidth, fHeight);
+	else
+	{
+		m_Screen.RenderBar2d (0.0f, 0.0f, fWidth, (float) kRect.top);
+		m_Screen.RenderBar2d (0.0f, (float) kRect.top, (float) kRect.left, (float) kRect.bottom);
+		m_Screen.RenderBar2d ((float) kRect.right, (float) kRect.top, fWidth, (float) kRect.bottom);
+		m_Screen.RenderBar2d (0.0f, (float) kRect.bottom, fWidth, fHeight);
+
+		m_Screen.SetDiffuseColor (1.0f, 1.0f, 1.0f, 0.95f);
+		m_Screen.RenderBar2d ((float) kRect.left, (float) kRect.top, (float) kRect.right, (float) kRect.top + 2.0f);
+		m_Screen.RenderBar2d ((float) kRect.left, (float) kRect.bottom - 2.0f, (float) kRect.right, (float) kRect.bottom);
+		m_Screen.RenderBar2d ((float) kRect.left, (float) kRect.top, (float) kRect.left + 2.0f, (float) kRect.bottom);
+		m_Screen.RenderBar2d ((float) kRect.right - 2.0f, (float) kRect.top, (float) kRect.right, (float) kRect.bottom);
+	}
+
+	static CGraphicTextInstance s_kHint;
+	static bool s_bHintReady = false;
+	if (!s_bHintReady)
+	{
+		const char szFont[] = { '\xb1', '\xbc', '\xb8', '\xb2', '\xc3', '\xbc', ':', '1', '5', '.', 'f', 'n', 't', 0 };
+		CResource * pResource = CResourceManager::Instance().GetTypeResourcePointer (szFont);
+		CGraphicText * pText = static_cast<CGraphicText *> (pResource);
+		if (pText)
+		{
+			s_kHint.SetTextPointer (pText);
+			s_kHint.SetValue ("Drag the area. Right click or Esc cancels.");
+			s_kHint.SetColor (1.0f, 1.0f, 1.0f, 1.0f);
+			s_kHint.Update();
+			s_bHintReady = true;
+		}
+	}
+	if (s_bHintReady)
+	{
+		int iTextWidth = 0;
+		int iTextHeight = 0;
+		s_kHint.GetTextSize (&iTextWidth, &iTextHeight);
+		s_kHint.SetPosition ((fWidth - iTextWidth) * 0.5f, 36.0f);
+		s_kHint.Update();
+		s_kHint.Render();
+	}
+
+	STATEMANAGER.RestoreRenderState (D3DRS_ZENABLE);
+	STATEMANAGER.RestoreRenderState (D3DRS_ALPHABLENDENABLE);
+	STATEMANAGER.RestoreTransform (D3DTS_WORLD);
+	STATEMANAGER.RestoreTransform (D3DTS_VIEW);
+	STATEMANAGER.RestoreTransform (D3DTS_PROJECTION);
+}
+
+void CWorldEditorView::RequestModelScreenshot()
+{
+	CWorldEditorDoc * pDoc = GetDocument();
+	if (!pDoc || !pDoc->GetSceneObject()->isModelData())
+	{
+		LogBox ("Load a GR2 first.", "Screenshot");
+		return;
+	}
+
+	char szName[MAX_PATH];
+	char szDir[MAX_PATH];
+	szName[0] = 0;
+	szDir[0] = 0;
+	strncpy (szName, "screenshot.png", MAX_PATH - 1);
+	szName[MAX_PATH - 1] = 0;
+
+	const char * c_szModel = pDoc->GetObjectData()->GetModelFileName();
+	if (c_szModel && c_szModel[0])
+	{
+		const char * pSlash = strrchr (c_szModel, '\\');
+		if (!pSlash)
+			pSlash = strrchr (c_szModel, '/');
+		if (pSlash)
+		{
+			size_t nDir = (size_t) (pSlash - c_szModel);
+			if (nDir >= MAX_PATH)
+				nDir = MAX_PATH - 1;
+			memcpy (szDir, c_szModel, nDir);
+			szDir[nDir] = 0;
+
+			const char * pDot = strrchr (pSlash + 1, '.');
+			const size_t nBase = pDot ? (size_t) (pDot - (pSlash + 1)) : strlen (pSlash + 1);
+			if (nBase > 0 && nBase + 5 < MAX_PATH)
+			{
+				memcpy (szName, pSlash + 1, nBase);
+				memcpy (szName + nBase, ".png", 5);
+			}
+		}
+	}
+
+	CFileDialog kDialog (FALSE, "png", szName, OFN_OVERWRITEPROMPT | OFN_NOCHANGEDIR | OFN_ENABLESIZING | OFN_HIDEREADONLY, "PNG (*.png)|*.png|All Files (*.*)|*.*||", this);
+	if (szDir[0])
+		kDialog.m_ofn.lpstrInitialDir = szDir;
+	if (kDialog.DoModal() != IDOK)
+		return;
+
+	CString strPath = kDialog.GetPathName();
+	m_strScreenshotPath = (LPCSTR) strPath;
+	m_bScreenshotPending = true;
+}
+
 void CWorldEditorView::Process()
 {
 	EditorFrameBegin();
@@ -669,6 +1082,28 @@ void CWorldEditorView::Process()
 	CSceneBase * pScene = pDoc->GetActiveScene();
 	pScene->Update();
 	EditorFrameMark ("scene.update");
+
+	if (m_bScreenshotSnip && pDoc->GetActiveMode() != ID_VIEW_OBJECT)
+		CancelScreenshotSnip();
+
+	if (m_bScreenshotPending && pDoc->GetActiveMode() == ID_VIEW_OBJECT)
+	{
+		m_bScreenshotPending = false;
+		int iLeft = -1;
+		int iTop = -1;
+		int iRight = -1;
+		int iBottom = -1;
+		if (m_bScreenshotCrop)
+		{
+			iLeft = m_kScreenshotCrop.left;
+			iTop = m_kScreenshotCrop.top;
+			iRight = m_kScreenshotCrop.right;
+			iBottom = m_kScreenshotCrop.bottom;
+			m_bScreenshotCrop = false;
+		}
+		if (!m_strScreenshotPath.empty() && !pDoc->GetSceneObject()->SaveTransparentScreenshot (m_strScreenshotPath.c_str(), iLeft, iTop, iRight, iBottom))
+			LogBox ("The screenshot could not be saved.", "Screenshot");
+	}
 
 	m_Screen.Begin();
 	EditorFrameMark ("begin");
@@ -699,6 +1134,8 @@ void CWorldEditorView::Process()
 		STATEMANAGER.RestoreTransform (D3DTS_PROJECTION);
 	}
 	EditorFrameMark ("scene.render");
+	DrawScreenshotButton();
+	DrawScreenshotSnip();
 
 	///////////////////////////////////////////////////////////////////////////////////////////////
 	m_Screen.End();

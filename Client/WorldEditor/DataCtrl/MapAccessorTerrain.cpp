@@ -20,6 +20,57 @@ static float BrushShapeDistance (DWORD dwBrushShape, float fdx, float fdy)
 	return sqrtf (fdx * fdx + fdy * fdy);
 }
 
+template <typename TFn>
+static void ForEachHeightBrushCell (DWORD dwBrushShape, long x, long y, BYTE byBrushSize, TFn fn)
+{
+	const long cx = x;
+	const long cy = y;
+	const long Left = x - (long) byBrushSize;
+	const long Top = y - (long) byBrushSize;
+	const bool bSquare = (CTerrainAccessor::BRUSH_SHAPE_SQUARE == dwBrushShape);
+	const long iBegin = bSquare ? 1 : 0;
+	const long iEnd = (long) byBrushSize * 2;
+
+	for (long j = iBegin; j < iEnd; ++j)
+	{
+		for (long i = iBegin; i < iEnd; ++i)
+		{
+			const long x2 = Left + i;
+			const long y2 = Top + j;
+
+			if (x2 < -1 || x2 >= CTerrainImpl::HEIGHTMAP_RAW_XSIZE - 1 || y2 < -1 || y2 >= CTerrainImpl::HEIGHTMAP_RAW_YSIZE - 1)
+				continue;
+
+			const float dist = BrushShapeDistance (dwBrushShape, (float) x2 - (float) cx, (float) y2 - (float) cy);
+			if (!bSquare && dist >= (float) byBrushSize)
+				continue;
+
+			fn (x2, y2, dist);
+		}
+	}
+}
+
+static BYTE HeightBrushStrengthMax (CMapOutdoor * pOwner)
+{
+	CMapOutdoorAccessor * pOutdoor = dynamic_cast<CMapOutdoorAccessor *> (pOwner);
+	if (pOutdoor && pOutdoor->GetMaxBrushStrength() > 0)
+		return pOutdoor->GetMaxBrushStrength();
+	return 1;
+}
+
+static long BlendHeight (long lHeight, long lTarget, BYTE byBrushStrength, BYTE byMax)
+{
+	if (0 == byMax)
+		byMax = 1;
+	long lNext = lHeight + (lTarget - lHeight) * (long) byBrushStrength / (long) byMax;
+	if (lNext < 0)
+		return 0;
+	if (lNext > 65535)
+		return 65535;
+	return lNext;
+}
+
+
 //////////////////////////////////////////////////////////////////////////
 // CTerrainAccessor
 //////////////////////////////////////////////////////////////////////////
@@ -80,10 +131,194 @@ void CTerrainAccessor::DrawHeightBrush (DWORD dwBrushShape,
 			SmoothTerrain (dwBrushShape, lCellX, lCellY, byBrushSize, byBrushStrength);
 			break;
 
+		case BRUSH_TYPE_LEVEL:
+			LevelTerrain (dwBrushShape, lCellX, lCellY, byBrushSize, byBrushStrength);
+			break;
+
+		case BRUSH_TYPE_TERRACE:
+			TerraceTerrain (dwBrushShape, lCellX, lCellY, byBrushSize, byBrushStrength);
+			break;
+
+		case BRUSH_TYPE_FILL:
+			FillTerrain (dwBrushShape, lCellX, lCellY, byBrushSize, byBrushStrength);
+			break;
+
+		case BRUSH_TYPE_CUT:
+			CutTerrain (dwBrushShape, lCellX, lCellY, byBrushSize, byBrushStrength);
+			break;
+
+		case BRUSH_TYPE_AVERAGE:
+			AverageTerrain (dwBrushShape, lCellX, lCellY, byBrushSize, byBrushStrength);
+			break;
+
+		case BRUSH_TYPE_CLIFF:
+			CliffTerrain (dwBrushShape, lCellX, lCellY, byBrushSize, byBrushStrength);
+			break;
+
+		case BRUSH_TYPE_ERODE:
+			ErodeTerrain (dwBrushShape, lCellX, lCellY, byBrushSize, byBrushStrength);
+			break;
+
+		case BRUSH_TYPE_HILLS:
+			HillsTerrain (dwBrushShape, lCellX, lCellY, byBrushSize, byBrushStrength);
+			break;
+
 		default:
 			return;
 	}
 	RAW_UpdateAttrSplat();
+}
+
+namespace
+{
+	bool gs_bFallenLeaves = false;
+	BYTE gs_byFallenLeafStrength = 30;
+	bool gs_bFallenLeafStroke = false;
+	unsigned int gs_uFallenLeafSeed = 1;
+
+	float FallenLeafHash (int ix, int iy, unsigned int uSeed)
+	{
+		unsigned int n = (unsigned int) ix * 374761393u ^ (unsigned int) iy * 668265263u ^ uSeed * 1442695041u;
+		n = (n ^ (n >> 13)) * 1274126177u;
+		return (float) (n & 1023) * (1.0f / 1023.0f);
+	}
+
+	float FallenLeafNoise (float x, float y, unsigned int uSeed)
+	{
+		const int ix = (int) floorf (x);
+		const int iy = (int) floorf (y);
+		const float fx = x - (float) ix;
+		const float fy = y - (float) iy;
+		const float ux = fx * fx * (3.0f - 2.0f * fx);
+		const float uy = fy * fy * (3.0f - 2.0f * fy);
+		const float a = FallenLeafHash (ix, iy, uSeed);
+		const float b = FallenLeafHash (ix + 1, iy, uSeed);
+		const float c = FallenLeafHash (ix, iy + 1, uSeed);
+		const float d = FallenLeafHash (ix + 1, iy + 1, uSeed);
+		const float ab = a + (b - a) * ux;
+		const float cd = c + (d - c) * ux;
+		return ab + (cd - ab) * uy;
+	}
+}
+
+void CTerrainAccessor::SetFallenLeaves (bool bOn)
+{
+	gs_bFallenLeaves = bOn;
+}
+
+void CTerrainAccessor::SetFallenLeafStrength (BYTE byStrength)
+{
+	gs_byFallenLeafStrength = byStrength;
+}
+
+void CTerrainAccessor::EndFallenLeafStroke()
+{
+	gs_bFallenLeafStroke = false;
+}
+
+void CTerrainAccessor::DrawFallenLeafBrush (DWORD dwBrushShape,
+											const std::vector<BYTE>& rVectorTextureNum,
+											long lCellX,
+											long lCellY,
+											BYTE bySubCellX,
+											BYTE bySubCellY,
+											BYTE byBrushSize,
+											bool bDrawOnlyOnBlankTile)
+{
+	const BYTE byTextureMax = (BYTE) rVectorTextureNum.size();
+	if (0 == byTextureMax)
+	{
+		return;
+	}
+
+	const long cx = lCellX * HEIGHT_TILE_XRATIO + bySubCellX;
+	const long cy = lCellY * HEIGHT_TILE_YRATIO + bySubCellY;
+	const long Left = cx - byBrushSize * HEIGHT_TILE_XRATIO;
+	const long Top = cy - byBrushSize * HEIGHT_TILE_YRATIO;
+	const float fRadius = (float) max (byBrushSize * HEIGHT_TILE_XRATIO, 1);
+	const bool bSquare = (BRUSH_SHAPE_SQUARE == dwBrushShape);
+
+	if (!gs_bFallenLeafStroke)
+	{
+		gs_bFallenLeafStroke = true;
+		gs_uFallenLeafSeed = (unsigned int) GetTickCount() ^ (unsigned int) (cx * 73856093) ^ (unsigned int) (cy * 19349663);
+		if (0 == gs_uFallenLeafSeed)
+		{
+			gs_uFallenLeafSeed = 1;
+		}
+	}
+
+	float fPower = (float) gs_byFallenLeafStrength / 128.0f;
+	if (fPower < 0.08f)
+	{
+		fPower = 0.08f;
+	}
+	if (fPower > 1.0f)
+	{
+		fPower = 1.0f;
+	}
+
+	const long iSpan = max (2 * byBrushSize * HEIGHT_TILE_XRATIO, 1);
+	for (long j = 0; j < iSpan; ++j)
+	{
+		for (long i = 0; i < iSpan; ++i)
+		{
+			const long x2 = Left + i;
+			const long y2 = Top + j;
+			if (x2 < -1 || x2 >= TILEMAP_RAW_XSIZE - 1 || y2 < -1 || y2 >= TILEMAP_RAW_YSIZE - 1)
+			{
+				continue;
+			}
+
+			const float fdx = ((float) x2 + 0.5f) - (float) cx;
+			const float fdy = ((float) y2 + 0.5f) - (float) cy;
+			float fDist = 0.0f;
+			if (!bSquare)
+			{
+				fDist = BrushShapeDistance (dwBrushShape, fdx, fdy);
+				if (fDist >= fRadius)
+				{
+					continue;
+				}
+			}
+
+			const int iWorldX = (int) m_wX * (int) TILEMAP_XSIZE + (int) (x2 + 1);
+			const int iWorldY = (int) m_wY * (int) TILEMAP_YSIZE + (int) (y2 + 1);
+			float fClumpCut = 0.62f - 0.34f * fPower;
+			if (!bSquare && fRadius > 0.0f)
+			{
+				const float fEdge = fDist / fRadius;
+				if (fEdge > 0.62f)
+				{
+					fClumpCut += (fEdge - 0.62f) / 0.38f * 0.45f;
+				}
+			}
+			const float fClump = FallenLeafNoise ((float) iWorldX * 0.42f, (float) iWorldY * 0.42f, gs_uFallenLeafSeed);
+			const float fSpeckle = FallenLeafHash (iWorldX, iWorldY, gs_uFallenLeafSeed ^ 0x9e3779b9u);
+			if (fClump < fClumpCut || fSpeckle > (0.42f + 0.40f * fPower))
+			{
+				continue;
+			}
+
+			const BYTE origtilenum = m_abyTileMap[ (y2 + 1) * TILEMAP_RAW_XSIZE + (x2 + 1)];
+			if (bDrawOnlyOnBlankTile && 0 != origtilenum)
+			{
+				continue;
+			}
+
+			unsigned int uPick = (unsigned int) (FallenLeafHash (iWorldX + 19, iWorldY - 7, gs_uFallenLeafSeed) * (float) byTextureMax);
+			if (uPick >= byTextureMax)
+			{
+				uPick = byTextureMax - 1;
+			}
+			const BYTE newtilenum = rVectorTextureNum[uPick];
+			if (newtilenum == origtilenum)
+			{
+				continue;
+			}
+			RecalculateTile (x2 + 1, y2 + 1, newtilenum);
+		}
+	}
 }
 
 void CTerrainAccessor::DrawTextureBrush (DWORD dwBrushShape,
@@ -116,6 +351,12 @@ void CTerrainAccessor::DrawTextureBrush (DWORD dwBrushShape,
 
 	if (0 == byTextureMax)
 	{
+		return;
+	}
+
+	if (gs_bFallenLeaves && !bErase)
+	{
+		DrawFallenLeafBrush (dwBrushShape, rVectorTextureNum, lCellX, lCellY, bySubCellX, bySubCellY, byBrushSize, bDrawOnlyOnBlankTile);
 		return;
 	}
 
@@ -1085,6 +1326,419 @@ void CTerrainAccessor::SmoothTerrain (DWORD dwBrushShape, long x, long y, BYTE b
 			}
 		}
 	}
+}
+
+namespace
+{
+	struct SStampStroke
+	{
+		bool bActive;
+		long lBase;
+		long lWorldX;
+		long lWorldY;
+		float fDirX;
+		float fDirY;
+	};
+
+	SStampStroke g_kStamp = { false, 0, 0, 0, 1.0f, 0.0f };
+
+	bool BeginStamp (WORD wTerrainX, WORD wTerrainY, long x, long y, bool bHaveSample, long lSample, long * plBase, float * pfDirX, float * pfDirY)
+	{
+		const long lWorldX = (long) wTerrainX * CTerrainImpl::XSIZE + x;
+		const long lWorldY = (long) wTerrainY * CTerrainImpl::YSIZE + y;
+
+		if (!g_kStamp.bActive)
+		{
+			if (!bHaveSample)
+				return false;
+			g_kStamp.bActive = true;
+			g_kStamp.lBase = lSample;
+			g_kStamp.lWorldX = lWorldX;
+			g_kStamp.lWorldY = lWorldY;
+			g_kStamp.fDirX = 1.0f;
+			g_kStamp.fDirY = 0.0f;
+		}
+		else if (lWorldX != g_kStamp.lWorldX || lWorldY != g_kStamp.lWorldY)
+		{
+			const float fdx = (float) (lWorldX - g_kStamp.lWorldX);
+			const float fdy = (float) (lWorldY - g_kStamp.lWorldY);
+			const float fLen = sqrtf (fdx * fdx + fdy * fdy);
+			if (fLen > 0.01f)
+			{
+				g_kStamp.fDirX = fdx / fLen;
+				g_kStamp.fDirY = fdy / fLen;
+			}
+			g_kStamp.lWorldX = lWorldX;
+			g_kStamp.lWorldY = lWorldY;
+		}
+
+		*plBase = g_kStamp.lBase;
+		*pfDirX = g_kStamp.fDirX;
+		*pfDirY = g_kStamp.fDirY;
+		return true;
+	}
+
+	float SmoothStep (float fT)
+	{
+		if (fT <= 0.0f)
+			return 0.0f;
+		if (fT >= 1.0f)
+			return 1.0f;
+		return fT * fT * (3.0f - 2.0f * fT);
+	}
+
+	float Dome (float fT)
+	{
+		if (fT <= 0.0f)
+			return 1.0f;
+		if (fT >= 1.0f)
+			return 0.0f;
+		return cosf (fT * 1.5707963f);
+	}
+
+	float Hash01 (int ix, int iy)
+	{
+		unsigned int n = (unsigned int) ix * 374761393u ^ (unsigned int) iy * 668265263u;
+		n = (n ^ (n >> 13)) * 1274126177u;
+		return (float) (n & 1023) * (1.0f / 1023.0f);
+	}
+
+	float ValueNoise (float x, float y)
+	{
+		const int ix = (int) floorf (x);
+		const int iy = (int) floorf (y);
+		const float fx = x - (float) ix;
+		const float fy = y - (float) iy;
+		const float ux = fx * fx * (3.0f - 2.0f * fx);
+		const float uy = fy * fy * (3.0f - 2.0f * fy);
+		const float a = Hash01 (ix, iy);
+		const float b = Hash01 (ix + 1, iy);
+		const float c = Hash01 (ix, iy + 1);
+		const float d = Hash01 (ix + 1, iy + 1);
+		const float ab = a + (b - a) * ux;
+		const float cd = c + (d - c) * ux;
+		return ab + (cd - ab) * uy;
+	}
+
+	float RidgeNoise (float x, float y)
+	{
+		return 1.0f - fabsf (ValueNoise (x, y) * 2.0f - 1.0f);
+	}
+
+	long PresetAmp (BYTE byBrushStrength, float fRadius, float fRawPerCell, float fMaxDeriv)
+	{
+		float fPower = 0.80f + 0.20f * ((float) byBrushStrength / 128.0f);
+		if (fPower > 1.0f)
+			fPower = 1.0f;
+		if (fMaxDeriv < 0.2f)
+			fMaxDeriv = 0.2f;
+		if (fRadius < 1.0f)
+			fRadius = 1.0f;
+		return (long) (fRawPerCell * fRadius / fMaxDeriv * fPower);
+	}
+
+	void RaiseCell (CTerrainAccessor * pTerrain, long x, long y, long lTarget)
+	{
+		if (lTarget > 65535)
+			lTarget = 65535;
+		if (lTarget < 0)
+			lTarget = 0;
+		const long lHeight = (long) pTerrain->GetHeightMapValue (x, y);
+		if (lTarget > lHeight)
+			pTerrain->TerrainPutHeightmap (x, y, (WORD) lTarget);
+	}
+
+	void LowerCell (CTerrainAccessor * pTerrain, long x, long y, long lTarget)
+	{
+		if (lTarget > 65535)
+			lTarget = 65535;
+		if (lTarget < 0)
+			lTarget = 0;
+		const long lHeight = (long) pTerrain->GetHeightMapValue (x, y);
+		if (lTarget < lHeight)
+			pTerrain->TerrainPutHeightmap (x, y, (WORD) lTarget);
+	}
+
+	void SetCell (CTerrainAccessor * pTerrain, long x, long y, long lTarget)
+	{
+		if (lTarget > 65535)
+			lTarget = 65535;
+		if (lTarget < 0)
+			lTarget = 0;
+		pTerrain->TerrainPutHeightmap (x, y, (WORD) lTarget);
+	}
+}
+
+void CTerrainAccessor::EndHeightStamp()
+{
+	g_kStamp.bActive = false;
+}
+
+void CTerrainAccessor::LevelTerrain (DWORD dwBrushShape, long x, long y, BYTE byBrushSize, BYTE byBrushStrength)
+{
+	const bool bHaveSample = (x >= -1 && x < CTerrainImpl::HEIGHTMAP_RAW_XSIZE - 1 && y >= -1 && y < CTerrainImpl::HEIGHTMAP_RAW_YSIZE - 1);
+	const long lSample = bHaveSample ? (long) GetHeightMapValue (x, y) : 0;
+	long lBase;
+	float fDirX, fDirY;
+	if (!BeginStamp (m_wX, m_wY, x, y, bHaveSample, lSample, &lBase, &fDirX, &fDirY))
+		return;
+	if (byBrushSize < 1)
+		return;
+	(void) fDirX;
+	(void) fDirY;
+
+	const float fRadius = (float) byBrushSize;
+	const long lAmp = PresetAmp (byBrushStrength, fRadius * 0.52f, 500.0f, 1.5f);
+
+	ForEachHeightBrushCell (dwBrushShape, x, y, byBrushSize, [&] (long x2, long y2, float dist)
+	{
+		const float fwx = (float) ((long) m_wX * (long) CTerrainImpl::XSIZE + x2);
+		const float fwy = (float) ((long) m_wY * (long) CTerrainImpl::YSIZE + y2);
+		const float fEdge = 0.40f + ValueNoise (fwx * 0.16f, fwy * 0.16f) * 0.12f;
+		float fT = dist / fRadius;
+		if (fT > 1.0f)
+			fT = 1.0f;
+		float fLift = 1.0f;
+		if (fT > fEdge)
+		{
+			float fU = (fT - fEdge) / (1.0f - fEdge);
+			if (fU > 1.0f)
+				fU = 1.0f;
+			fLift = 1.0f - SmoothStep (fU);
+		}
+		SetCell (this, x2, y2, lBase + (long) ((float) lAmp * fLift));
+	});
+}
+
+void CTerrainAccessor::TerraceTerrain (DWORD dwBrushShape, long x, long y, BYTE byBrushSize, BYTE byBrushStrength)
+{
+	const bool bHaveSample = (x >= -1 && x < CTerrainImpl::HEIGHTMAP_RAW_XSIZE - 1 && y >= -1 && y < CTerrainImpl::HEIGHTMAP_RAW_YSIZE - 1);
+	const long lSample = bHaveSample ? (long) GetHeightMapValue (x, y) : 0;
+	long lBase;
+	float fDirX, fDirY;
+	if (!BeginStamp (m_wX, m_wY, x, y, bHaveSample, lSample, &lBase, &fDirX, &fDirY))
+		return;
+	if (byBrushSize < 1)
+		return;
+	(void) fDirX;
+	(void) fDirY;
+
+	const float fRadius = (float) byBrushSize;
+	float fPower = 0.80f + 0.20f * ((float) byBrushStrength / 128.0f);
+	if (fPower > 1.0f)
+		fPower = 1.0f;
+	const int nBands = 5;
+	float fRiserCells = 0.50f * fRadius / (float) nBands;
+	float fStep = 460.0f * fRiserCells;
+	if (fStep > 1600.0f)
+		fStep = 1600.0f;
+	fStep *= fPower;
+
+	ForEachHeightBrushCell (dwBrushShape, x, y, byBrushSize, [&] (long x2, long y2, float dist)
+	{
+		float fT = dist / fRadius;
+		if (fT > 1.0f)
+			fT = 1.0f;
+		const float fwx = (float) ((long) m_wX * (long) CTerrainImpl::XSIZE + x2);
+		const float fwy = (float) ((long) m_wY * (long) CTerrainImpl::YSIZE + y2);
+		fT += (ValueNoise (fwx * 0.22f, fwy * 0.22f) - 0.5f) * 0.08f;
+		if (fT < 0.0f)
+			fT = 0.0f;
+		if (fT > 1.0f)
+			fT = 1.0f;
+		int iBand = (int) (fT * (float) nBands);
+		if (iBand >= nBands)
+			iBand = nBands - 1;
+		const float fLocal = fT * (float) nBands - (float) iBand;
+		float fRiser = 0.0f;
+		if (fLocal > 0.50f)
+			fRiser = SmoothStep ((fLocal - 0.50f) / 0.50f);
+		const float fLevels = (float) (nBands - iBand) - fRiser;
+		SetCell (this, x2, y2, lBase + (long) (fLevels * fStep));
+	});
+}
+
+void CTerrainAccessor::FillTerrain (DWORD dwBrushShape, long x, long y, BYTE byBrushSize, BYTE byBrushStrength)
+{
+	const bool bHaveSample = (x >= -1 && x < CTerrainImpl::HEIGHTMAP_RAW_XSIZE - 1 && y >= -1 && y < CTerrainImpl::HEIGHTMAP_RAW_YSIZE - 1);
+	const long lSample = bHaveSample ? (long) GetHeightMapValue (x, y) : 0;
+	long lBase;
+	float fDirX, fDirY;
+	if (!BeginStamp (m_wX, m_wY, x, y, bHaveSample, lSample, &lBase, &fDirX, &fDirY))
+		return;
+	if (byBrushSize < 1)
+		return;
+	const float fRadius = (float) byBrushSize;
+	const long lAmp = PresetAmp (byBrushStrength, fRadius, 420.0f, 2.0944f);
+
+	ForEachHeightBrushCell (dwBrushShape, x, y, byBrushSize, [&] (long x2, long y2, float)
+	{
+		const float fSide = ((float) x2 - (float) x) * -fDirY + ((float) y2 - (float) y) * fDirX;
+		const float fAlong = ((float) x2 - (float) x) * fDirX + ((float) y2 - (float) y) * fDirY;
+		const float fwx = (float) ((long) m_wX * (long) CTerrainImpl::XSIZE + x2);
+		const float fwy = (float) ((long) m_wY * (long) CTerrainImpl::YSIZE + y2);
+		float fCap = 1.0f;
+		if (fabsf (fAlong) > fRadius * 0.78f)
+			fCap = 1.0f - SmoothStep ((fabsf (fAlong) - fRadius * 0.78f) / (fRadius * 0.22f));
+		const float fWave = cosf (fSide * 2.0944f / fRadius + (ValueNoise (fwx * 0.08f, fwy * 0.08f) - 0.5f) * 0.6f);
+		if (fWave > 0.0f)
+			RaiseCell (this, x2, y2, lBase + (long) ((float) lAmp * fWave * fCap));
+	});
+}
+
+void CTerrainAccessor::CutTerrain (DWORD dwBrushShape, long x, long y, BYTE byBrushSize, BYTE byBrushStrength)
+{
+	const bool bHaveSample = (x >= -1 && x < CTerrainImpl::HEIGHTMAP_RAW_XSIZE - 1 && y >= -1 && y < CTerrainImpl::HEIGHTMAP_RAW_YSIZE - 1);
+	const long lSample = bHaveSample ? (long) GetHeightMapValue (x, y) : 0;
+	long lBase;
+	float fDirX, fDirY;
+	if (!BeginStamp (m_wX, m_wY, x, y, bHaveSample, lSample, &lBase, &fDirX, &fDirY))
+		return;
+	if (byBrushSize < 1)
+		return;
+	(void) fDirX;
+	(void) fDirY;
+
+	const float fRadius = (float) byBrushSize;
+	const long lAmp = PresetAmp (byBrushStrength, fRadius * 0.75f, 460.0f, 1.5707963f);
+
+	ForEachHeightBrushCell (dwBrushShape, x, y, byBrushSize, [&] (long x2, long y2, float dist)
+	{
+		const float fwx = (float) ((long) m_wX * (long) CTerrainImpl::XSIZE + x2);
+		const float fwy = (float) ((long) m_wY * (long) CTerrainImpl::YSIZE + y2);
+		const float fRough = 0.82f + 0.18f * RidgeNoise (fwx * 0.14f, fwy * 0.14f);
+		float fT = dist / fRadius;
+		if (fT > 1.0f)
+			fT = 1.0f;
+		const float fBowl = Dome (fT / 0.75f);
+		float fRim = 0.0f;
+		if (fT > 0.62f && fT < 1.0f)
+			fRim = sinf ((fT - 0.62f) / 0.38f * 3.1415927f);
+		if (fBowl > 0.0f)
+			LowerCell (this, x2, y2, lBase - (long) ((float) lAmp * fBowl * fRough));
+		if (fRim > 0.0f)
+			RaiseCell (this, x2, y2, lBase + (long) ((float) lAmp * 0.38f * fRim));
+	});
+}
+
+void CTerrainAccessor::AverageTerrain (DWORD dwBrushShape, long x, long y, BYTE byBrushSize, BYTE byBrushStrength)
+{
+	const bool bHaveSample = (x >= -1 && x < CTerrainImpl::HEIGHTMAP_RAW_XSIZE - 1 && y >= -1 && y < CTerrainImpl::HEIGHTMAP_RAW_YSIZE - 1);
+	const long lSample = bHaveSample ? (long) GetHeightMapValue (x, y) : 0;
+	long lBase;
+	float fDirX, fDirY;
+	if (!BeginStamp (m_wX, m_wY, x, y, bHaveSample, lSample, &lBase, &fDirX, &fDirY))
+		return;
+	if (byBrushSize < 1)
+		return;
+	const float fRadius = (float) byBrushSize;
+	const long lAmp = PresetAmp (byBrushStrength, fRadius * 0.72f, 460.0f, 1.5707963f);
+
+	ForEachHeightBrushCell (dwBrushShape, x, y, byBrushSize, [&] (long x2, long y2, float)
+	{
+		const float fSide = fabsf (((float) x2 - (float) x) * -fDirY + ((float) y2 - (float) y) * fDirX);
+		const float fAlong = ((float) x2 - (float) x) * fDirX + ((float) y2 - (float) y) * fDirY;
+		const float fwx = (float) ((long) m_wX * (long) CTerrainImpl::XSIZE + x2);
+		const float fwy = (float) ((long) m_wY * (long) CTerrainImpl::YSIZE + y2);
+		const float fJag = 0.78f + 0.22f * RidgeNoise (fwx * 0.11f, fwy * 0.11f);
+		const float fCrest = Dome (fSide / (fRadius * 0.72f));
+		float fCap = 1.0f;
+		if (fabsf (fAlong) > fRadius * 0.82f)
+			fCap = 1.0f - SmoothStep ((fabsf (fAlong) - fRadius * 0.82f) / (fRadius * 0.18f));
+		RaiseCell (this, x2, y2, lBase + (long) ((float) lAmp * fCrest * fCap * fJag));
+	});
+}
+
+void CTerrainAccessor::CliffTerrain (DWORD dwBrushShape, long x, long y, BYTE byBrushSize, BYTE byBrushStrength)
+{
+	const bool bHaveSample = (x >= -1 && x < CTerrainImpl::HEIGHTMAP_RAW_XSIZE - 1 && y >= -1 && y < CTerrainImpl::HEIGHTMAP_RAW_YSIZE - 1);
+	const long lSample = bHaveSample ? (long) GetHeightMapValue (x, y) : 0;
+	long lBase;
+	float fDirX, fDirY;
+	if (!BeginStamp (m_wX, m_wY, x, y, bHaveSample, lSample, &lBase, &fDirX, &fDirY))
+		return;
+	if (byBrushSize < 1)
+		return;
+	const float fRadius = (float) byBrushSize;
+	const long lAmp = PresetAmp (byBrushStrength, fRadius * 0.75f, 480.0f, 1.5f);
+
+	ForEachHeightBrushCell (dwBrushShape, x, y, byBrushSize, [&] (long x2, long y2, float)
+	{
+		const float fwx = (float) ((long) m_wX * (long) CTerrainImpl::XSIZE + x2);
+		const float fwy = (float) ((long) m_wY * (long) CTerrainImpl::YSIZE + y2);
+		const float fJag = (RidgeNoise (fwx * 0.13f, fwy * 0.13f) - 0.5f) * 0.16f;
+		const float fSide = (((float) x2 - (float) x) * -fDirY + ((float) y2 - (float) y) * fDirX) / fRadius + fJag;
+		if (fSide < -0.08f)
+			return;
+		const float fLift = (fSide < 0.62f) ? SmoothStep ((fSide + 0.08f) / 0.70f) : 1.0f;
+		SetCell (this, x2, y2, lBase + (long) ((float) lAmp * fLift));
+	});
+}
+
+void CTerrainAccessor::ErodeTerrain (DWORD dwBrushShape, long x, long y, BYTE byBrushSize, BYTE byBrushStrength)
+{
+	const bool bHaveSample = (x >= -1 && x < CTerrainImpl::HEIGHTMAP_RAW_XSIZE - 1 && y >= -1 && y < CTerrainImpl::HEIGHTMAP_RAW_YSIZE - 1);
+	const long lSample = bHaveSample ? (long) GetHeightMapValue (x, y) : 0;
+	long lBase;
+	float fDirX, fDirY;
+	if (!BeginStamp (m_wX, m_wY, x, y, bHaveSample, lSample, &lBase, &fDirX, &fDirY))
+		return;
+	if (byBrushSize < 1)
+		return;
+	const float fRadius = (float) byBrushSize;
+	const long lAmp = PresetAmp (byBrushStrength, fRadius * 0.58f, 460.0f, 1.5707963f);
+
+	ForEachHeightBrushCell (dwBrushShape, x, y, byBrushSize, [&] (long x2, long y2, float)
+	{
+		const float fAlong = ((float) x2 - (float) x) * fDirX + ((float) y2 - (float) y) * fDirY;
+		const float fPerp = ((float) x2 - (float) x) * -fDirY + ((float) y2 - (float) y) * fDirX;
+		const float fwx = (float) ((long) m_wX * (long) CTerrainImpl::XSIZE + x2);
+		const float fwy = (float) ((long) m_wY * (long) CTerrainImpl::YSIZE + y2);
+		const float fWobble = (ValueNoise (fwx * 0.07f, fwy * 0.07f) - 0.5f) * fRadius * 0.28f;
+		const float fSide = fabsf (fPerp - fWobble);
+		float fCap = 1.0f;
+		if (fabsf (fAlong) > fRadius * 0.84f)
+			fCap = 1.0f - SmoothStep ((fabsf (fAlong) - fRadius * 0.84f) / (fRadius * 0.16f));
+		const float fBed = Dome (fSide / (fRadius * 0.58f));
+		float fBank = 0.0f;
+		if (fSide > fRadius * 0.42f && fSide < fRadius * 0.95f)
+			fBank = sinf ((fSide - fRadius * 0.42f) / (fRadius * 0.53f) * 3.1415927f);
+		if (fBed > 0.0f)
+			LowerCell (this, x2, y2, lBase - (long) ((float) lAmp * fBed * fCap));
+		if (fBank > 0.0f)
+			RaiseCell (this, x2, y2, lBase + (long) ((float) lAmp * 0.28f * fBank * fCap));
+	});
+}
+
+void CTerrainAccessor::HillsTerrain (DWORD dwBrushShape, long x, long y, BYTE byBrushSize, BYTE byBrushStrength)
+{
+	const bool bHaveSample = (x >= -1 && x < CTerrainImpl::HEIGHTMAP_RAW_XSIZE - 1 && y >= -1 && y < CTerrainImpl::HEIGHTMAP_RAW_YSIZE - 1);
+	const long lSample = bHaveSample ? (long) GetHeightMapValue (x, y) : 0;
+	long lBase;
+	float fDirX, fDirY;
+	if (!BeginStamp (m_wX, m_wY, x, y, bHaveSample, lSample, &lBase, &fDirX, &fDirY))
+		return;
+	if (byBrushSize < 1)
+		return;
+	(void) fDirX;
+	(void) fDirY;
+
+	const float fRadius = (float) byBrushSize;
+	const long lAmp = PresetAmp (byBrushStrength, fRadius, 480.0f, 1.5707963f);
+
+	ForEachHeightBrushCell (dwBrushShape, x, y, byBrushSize, [&] (long x2, long y2, float dist)
+	{
+		const float fwx = (float) ((long) m_wX * (long) CTerrainImpl::XSIZE + x2);
+		const float fwy = (float) ((long) m_wY * (long) CTerrainImpl::YSIZE + y2);
+		float fT = dist / fRadius;
+		if (fT > 1.0f)
+			fT = 1.0f;
+		const float fDome = Dome (fT);
+		const float fRidge = RidgeNoise (fwx * 0.085f, fwy * 0.085f);
+		const float fRidge2 = RidgeNoise (fwx * 0.16f + 19.0f, fwy * 0.16f);
+		const float fShape = fDome * (0.70f + 0.22f * fRidge + 0.08f * fRidge2);
+		RaiseCell (this, x2, y2, lBase + (long) ((float) lAmp * fShape));
+	});
 }
 
 void CTerrainAccessor::RAW_RestoreMaps (const WORD * pHeightMap, const BYTE * pbyTileMap, const char* pNormalMap)

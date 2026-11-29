@@ -62,6 +62,14 @@ void CMapTerrainTexturePreview::ClearPreview()
 
 void CMapTerrainTexturePreview::UpdatePreview (int nTexNum)
 {
+	CRect rcClient;
+	GetClientRect (&rcClient);
+	if (rcClient.Width() > 0 && rcClient.Height() > 0 &&
+		(rcClient.Width() != m_DIB.GetWidth() || rcClient.Height() != m_DIB.GetHeight()))
+	{
+		m_DIB.Create (NULL, rcClient.Width(), rcClient.Height());
+	}
+
 	CTextureSet * pTextureSet = CTerrain::GetTextureSet();
 	const int dibW = m_DIB.GetWidth();
 	const int dibH = m_DIB.GetHeight();
@@ -92,14 +100,78 @@ void CMapTerrainTexturePreview::UpdatePreview (int nTexNum)
 		return;
 	}
 
-	LPDIRECT3DSURFACE9 surface = NULL;
-	if (!ImageLoadMemory (ms_lpd3dDevice, pvData, (UINT) kFile.Size(), dibW, dibH, &surface))
+	D3DXIMAGE_INFO kInfo;
+	if (FAILED (D3DXGetImageInfoFromFileInMemory (pvData, (UINT) kFile.Size(), &kInfo)) || kInfo.Width == 0 || kInfo.Height == 0)
 	{
 		TraceError ("The file [%s] could not be decoded", pImage->GetFileName());
 		ClearPreview();
 		Invalidate (TRUE);
 		return;
 	}
+
+	const UINT uSrcW = kInfo.Width > 512 ? 512 : kInfo.Width;
+	const UINT uSrcH = kInfo.Height > 512 ? 512 : kInfo.Height;
+	LPDIRECT3DTEXTURE9 pkTex = NULL;
+	HRESULT hrTex = D3DXCreateTextureFromFileInMemoryEx (
+			ms_lpd3dDevice,
+			pvData,
+			(UINT) kFile.Size(),
+			uSrcW,
+			uSrcH,
+			1,
+			0,
+			D3DFMT_A8R8G8B8,
+			D3DPOOL_SYSTEMMEM,
+			D3DX_FILTER_TRIANGLE,
+			D3DX_FILTER_NONE,
+			0,
+			NULL,
+			NULL,
+			&pkTex);
+	if (FAILED (hrTex))
+	{
+		hrTex = D3DXCreateTextureFromFileInMemoryEx (
+				ms_lpd3dDevice,
+				pvData,
+				(UINT) kFile.Size(),
+				uSrcW,
+				uSrcH,
+				1,
+				0,
+				D3DFMT_A8R8G8B8,
+				D3DPOOL_SCRATCH,
+				D3DX_FILTER_TRIANGLE,
+				D3DX_FILTER_NONE,
+				0,
+				NULL,
+				NULL,
+				&pkTex);
+	}
+	if (FAILED (hrTex) || !pkTex)
+	{
+		TraceError ("The file [%s] could not be decoded", pImage->GetFileName());
+		ClearPreview();
+		Invalidate (TRUE);
+		return;
+	}
+
+	LPDIRECT3DSURFACE9 pkSrc = NULL;
+	LPDIRECT3DSURFACE9 surface = NULL;
+	if (FAILED (pkTex->GetSurfaceLevel (0, &pkSrc)) || !pkSrc || !ImageCreateSurface (ms_lpd3dDevice, dibW, dibH, &surface) ||
+		FAILED (D3DXLoadSurfaceFromSurface (surface, NULL, NULL, pkSrc, NULL, NULL, D3DX_FILTER_TRIANGLE, 0)))
+	{
+		if (pkSrc)
+			pkSrc->Release();
+		pkTex->Release();
+		if (surface)
+			surface->Release();
+		TraceError ("The file [%s] could not be decoded", pImage->GetFileName());
+		ClearPreview();
+		Invalidate (TRUE);
+		return;
+	}
+	pkSrc->Release();
+	pkTex->Release();
 
 	D3DLOCKED_RECT lock;
 	if (SUCCEEDED (surface->LockRect (&lock, NULL, D3DLOCK_READONLY)) && lock.pBits)
